@@ -1,0 +1,46 @@
+<div id="pbsmodell">
+<div style="overflow:hidden;position:relative;touch-action:none;aspect-ratio:1.75" role="img" aria-label="Rotatable enclosure with OLED, metal push button, sound slots and rear cable exit">
+<div style="position:absolute;left:50%;top:50%;transform-style:preserve-3d"></div>
+</div>
+<div class="viz-controls"><button class="btn">Oblique</button><button class="btn">Front</button><button class="btn">Rear</button><button class="btn">Top</button></div>
+<div class="viz-controls"><label class="form-label">Rotation <input class="form-range" type="range" min="-180" max="180"></label><label class="form-label">Tilt <input class="form-range" type="range" min="-90" max="90"></label></div>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('pbsmodell'),view=root.firstElementChild,model=view.firstElementChild,[u,v]=root.querySelectorAll('input')
+const ink='color-mix(in srgb,var(--foreground) 70%,var(--background))',metal='linear-gradient(125deg,#82898e,#fafbfc 35%,#9ca1aa 68%,#eceff2)'
+function face(w,h,tr,bg){
+let e=document.createElement('div')
+e.style.cssText='position:absolute;box-sizing:border-box;backface-visibility:hidden;overflow:hidden;border-radius:3px;box-shadow:inset 0 0 0 1px #ffffff38,inset 0 0 5px #0006;width:'+4*w+'px;height:'+4*h+'px;left:'+(-2*w)+'px;top:'+(-2*h)+'px;transform:'+tr+';background:'+bg
+model.append(e);return e}
+function part(e,x,y,w,h,bg,r=1){
+let d=document.createElement('div')
+d.style.cssText='position:absolute;left:'+x*4+'px;top:'+y*4+'px;width:'+w*4+'px;height:'+h*4+'px;background:'+bg+';border-radius:'+r+'px;box-shadow:0 1px 1px #fff3,0 -1px 1px #0009'
+e.append(d)}
+let f=face(101.6,25.4,'translateZ(200px)','linear-gradient(#30353b,#181c21)')
+part(f,14.4,5.3,53.2,14.8,'linear-gradient(115deg,#10161e 38%,#232c34 39%,#10141a 65%)',3)
+part(f,82,5.7,14,14,metal,50)
+part(f,84.6,8.3,8.8,8.8,'#171b20',50)
+part(f,85.3,9,7.4,7.4,metal,50)
+for(let i=1;i<=12;i++)face(7.4,7.4,'translate3d(152.8px,0,'+(200+i)+'px)',i===12?metal:'#90969c').style.borderRadius='50%'
+for(let sign of [-1,1]){
+let side=face(100,25.4,'rotateY('+90*sign+'deg) translateZ(203.2px)','linear-gradient(#252a30,#121519)')
+for(let x of sign>0?[25,85]:[15,75])part(side,x-1.5,11.2,3,3,'#050709',12)
+part(side,0,2,100,.32,'#080a0c')
+part(side,sign>0?2:98,0,.3,25.4,'#080a0c')
+}
+let top=face(101.6,100,'rotateX(90deg) translateZ(50.8px)','linear-gradient(140deg,#484e55,#272d33)')
+for(let j=-2;j<=2;j++)part(top,70,36+j*3,12,1,'#080b10',3)
+part(top,0,98,101.6,.3,'#15191d')
+face(101.6,100,'rotateX(-90deg) translateZ(50.8px)','#262b30')
+let back=face(101.6,25.4,'rotateY(180deg) translateZ(200px)','#30353b')
+part(back,44.8,8.7,12,8,'#07090b',4);part(back,0,2,101.6,.3,'#111419')
+function draw(){let b=Math.abs(Math.sin(v.value*Math.PI/180)),k=view.clientWidth/Math.max(620,1.8*(575*b+105*Math.sqrt(1-b*b)+24));model.style.transform='scale3d('+[k,k,k]+') rotateX('+v.value+'deg) rotateY('+u.value+'deg)'}
+function pose(a,b){u.value=a;v.value=b;draw()}
+root.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>pose(...[[-29,-20],[0,0],[180,0],[0,-90]][i]))
+u.oninput=v.oninput=draw
+view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);let x=e.clientX,y=e.clientY,a=+u.value,b=+v.value;view.onpointermove=m=>pose(((a+m.clientX-x+540)%360)-180,b+y-m.clientY)}
+view.onlostpointercapture=()=>view.onpointermove=null
+pose(-29,-20);new ResizeObserver(draw).observe(view)
+})()
+</script>

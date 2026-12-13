@@ -1,0 +1,20 @@
+{
+  "Device": "virtuell",
+  "Listen": "127.0.0.1:8787",
+  "Interface": "",
+  "Disks": [],
+  "Pools": [],
+  "CPUAlarmC": 90,
+  "DiskAlarmC": 55,
+  "FullPercent": 90,
+  "IdleSeconds": 60,
+  "AlarmSeconds": 60,
+  "OfflineSeconds": 20,
+  "TaskHours": 24,
+  "RootFullPercent": 90,
+  "PoolFullPercent": 90,
+  "RAMPercent": 95,
+  "Shelly": "",
+  "RAMTempC": 70,
+  "NICTempC": 80
+}

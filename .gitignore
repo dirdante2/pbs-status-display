@@ -1,0 +1,8 @@
+.cache/
+__pycache__/
+dist/
+pbsdisplay
+*.exe
+*.bmp
+deploy/.env
+config.json.neu

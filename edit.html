@@ -1,0 +1,54 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PBS · Einstellungen</title>
+<style>
+body{background:#101820;color:#eef6fa;font:16px system-ui;max-width:900px;margin:auto;padding:4vw}
+small{color:#69dfc8;font-size:13px;letter-spacing:.1em}h1{margin:.25em 0 .8em}h2{font-size:17px;margin:28px 0 10px;color:#69dfc8}
+form{display:grid;gap:14px}label{display:grid;gap:5px;color:#b4c6d6;font-size:14px}
+input[type=text],input[type=number]{background:#182530;color:#eef6fa;border:1px solid #334351;border-radius:8px;padding:9px 11px;font:15px monospace;width:100%;box-sizing:border-box}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.list{display:grid;gap:6px;background:#182530;border:1px solid #334351;border-radius:10px;padding:12px}
+.list label{display:flex;gap:8px;align-items:center;color:#eef6fa;font:14px monospace;overflow-wrap:anywhere}
+.miss{color:#ffac98}.hint{color:#8aa0b2;font-size:13px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+button,a.btn{background:#69dfc8;color:#101820;border:0;border-radius:8px;padding:10px 18px;font:600 15px system-ui;cursor:pointer;text-decoration:none}
+a.btn{background:#22303b;color:#eef6fa}#msg{min-height:1.4em}#msg.err{color:#ffac98}#msg.ok{color:#5fe0a8}
+</style>
+<small>PROXMOX BACKUP SERVER</small><h1>Einstellungen bearbeiten</h1>
+<form id="f">
+<h2>Anzeige-Controller</h2>
+<label>USB-Gerät<input type="text" name="Device" list="serial" required><span class="hint">„virtuell“ = Display nur auf der Webseite, sonst /dev/serial/by-id/… des Controllers</span></label>
+<datalist id="serial"><option value="virtuell"></datalist>
+<div class="grid">
+<label>Anzeige an (s)<input type="number" name="IdleSeconds" min="1" max="3600" required></label>
+<label>Alarmdauer (s)<input type="number" name="AlarmSeconds" min="1" max="600" required></label>
+</div>
+<p class="hint">Alarmschwellen (Temperaturen, Belegung, Zeiträume): <a href="/alarme" style="color:#69dfc8">Alarme und Schwellen bearbeiten →</a></p>
+<h2>Überwachung</h2>
+<label>Netzwerkschnittstelle<input type="text" name="Interface" placeholder="leer = Standardroute"></label>
+<label>Shelly-Steckdose für Gesamtleistung<input type="text" name="Shelly" placeholder="leer = aus, z. B. http://192.168.x.y"><span class="hint">Shelly Gen2/Gen3 (Plug S, Plus Plug …), lokale API ohne Passwort</span></label>
+<div><div class="hint">Erwartete ZFS-Pools (fehlende werden gemeldet)</div><div class="list" id="pools"></div></div>
+<div><div class="hint">Überwachte Netzwerkkarten · neue werden automatisch aufgenommen; ohne Link oder fehlend = Alarm; Entfernen nur hier</div><div class="list" id="nics"></div></div>
+<div><div class="hint">SMART-Laufwerke · neue eingebaute Laufwerke werden automatisch aufgenommen; Entfernen nur hier (abgewählte werden nicht wieder aufgenommen, fehlende als „Disk fehlt“ gemeldet)</div><div class="list" id="disks"></div></div>
+<p class="hint">Webadresse <span id="listen"></span> nur in der Datei änderbar.</p>
+<div id="msg"></div>
+<div class="btns"><button type="submit">Speichern</button><a class="btn" href="/">Zurück</a></div>
+</form>
+<script>
+const f=document.getElementById('f'),msg=document.getElementById('msg')
+let cfg
+function boxes(id,all,sel){const box=document.getElementById(id);box.replaceChildren()
+const items=[...new Set([...all,...sel])].sort()
+if(!items.length){box.textContent='–';return}
+for(const v of items){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.value=v;c.checked=sel.includes(v);l.append(c,v.replace('/dev/disk/by-id/',''));if(!all.includes(v)){const m=document.createElement('span');m.className='miss';m.textContent=' (nicht gefunden)';l.append(m)}box.append(l)}}
+const picked=id=>[...document.querySelectorAll('#'+id+' input:checked')].map(c=>c.value)
+async function load(){const d=await(await fetch('/config')).json();cfg=d.Config
+for(const el of f.elements)if(el.name&&el.name in cfg)el.value=cfg[el.name]
+document.getElementById('listen').textContent=cfg.Listen
+for(const s of d.Choices.Serial){const o=document.createElement('option');o.value=s;document.getElementById('serial').append(o)}
+boxes('pools',d.Choices.Pools,cfg.Pools||[]);boxes('disks',d.Choices.Disks,cfg.Disks||[]);boxes('nics',d.Choices.NICs||[],cfg.NICs||[])}
+f.addEventListener('submit',async e=>{e.preventDefault();const c={...cfg}
+for(const el of f.elements)if(el.name)c[el.name]=el.type=='number'?Number(el.value):el.value.trim()
+c.Pools=picked('pools');c.Disks=picked('disks');c.NICs=picked('nics')
+const r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)})
+if(r.ok){cfg=c;msg.className='ok';msg.textContent='Gespeichert und sofort aktiv.'}else{msg.className='err';msg.textContent=await r.text()}})
+load().catch(()=>{msg.className='err';msg.textContent='Einstellungen nicht ladbar'})
+</script></html>

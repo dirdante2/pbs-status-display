@@ -1,0 +1,52 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PBS · Frontdisplay</title>
+<style>body{background:#101820;color:#eef6fa;font:16px system-ui;max-width:1900px;margin:auto;padding:3vw}header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}small,h3{color:#69dfc8;font-size:13px;letter-spacing:.1em}h1{margin:.25em 0}h2{font-size:19px;margin-top:32px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;align-items:start}.col{display:flex;flex-direction:column;gap:8px}.col article.sub{margin-left:14px;padding:12px 14px;background:#131e27;border-color:#283845;border-left:3px solid #69dfc8}.col article.sub h3{color:#b4c6d6;font-size:12px;margin-bottom:6px}.col article.sub div{font-size:15px;line-height:1.45}.col article.ok{border-color:#2f8f6f;background:#12302a}.col article.bad{border-color:#d4604a;background:#3a1d1a}.col article.bad div{color:#ffac98}p.big{font:700 64px/1 system-ui;color:#5fe0a8;margin:6px 0 4px;text-align:center}.col article.now{outline:2px solid #ffd678}.tag{display:inline-block;font-size:11px;color:#101820;background:#69dfc8;border-radius:4px;padding:0 5px;margin-right:6px;letter-spacing:0}article,dl{padding:18px;border:1px solid #334351;background:#182530;border-radius:12px;overflow-wrap:anywhere}h3{margin:0 0 12px}h4{margin:10px 0 2px;color:#69dfc8;font-size:12px}summary{cursor:pointer;color:#b4c6d6;margin-top:8px}article div,details div{font:18px/1.6 monospace}p,dt{color:#b4c6d6}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}dd{margin:0}#alarm{color:#ffac98;white-space:pre-line}#link{border-left:3px solid #69dfc8;padding:8px 14px}#notes{line-height:1.75}.front{background:#1b1f24;border:1px solid #334351;border-radius:14px;padding:18px;display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:18px}canvas{background:#000;width:100%;max-width:768px;aspect-ratio:4/1;image-rendering:pixelated;border:6px solid #050607;border-radius:4px;box-sizing:border-box}.ctl{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.led{width:22px;height:22px;border-radius:50%;background:#3a1010;box-shadow:inset 0 0 4px #000}.led.on{background:#ff3b2f;box-shadow:0 0 14px #ff3b2f}@keyframes blink{50%{background:#3a1010;box-shadow:none}}@keyframes breathe{0%,100%{background:#3a1010;box-shadow:none}50%{background:#ff3b2f;box-shadow:0 0 14px #ff3b2f}}.led.blink{background:#ff3b2f;box-shadow:0 0 14px #ff3b2f;animation:blink .3s steps(1) infinite}.led.pulse{animation:breathe 4s ease-in-out infinite}#key{width:84px;height:84px;border-radius:50%;border:4px solid #4b5866;background:radial-gradient(#5d6a78,#2b333c);color:#eef6fa;font:600 14px system-ui;cursor:pointer;touch-action:none;user-select:none}#key.down{background:radial-gradient(#2b333c,#1b2128);transform:scale(.96)}#key:disabled{opacity:.4;cursor:default}.buzz{padding:6px 12px;border-radius:8px;background:#22303b;color:#b4c6d6}.buzz.on{background:#ffac98;color:#101820;font-weight:600}label{color:#b4c6d6} </style>
+<header><div><small>PROXMOX BACKUP SERVER</small><h1>Frontdisplay</h1></div><div id="link">Verbinde …</div></header>
+<div class="front"><canvas id="oled" width="256" height="64"></canvas><div class="ctl"><div><div class="led" id="led"></div><small id="ledtxt">LED</small></div><button id="key">Knopf</button><div class="buzz" id="buzz">Summer aus</div><label><input type="checkbox" id="sound"> Ton im Browser</label></div></div>
+<p>Kurz drücken: Startseite / weiterblättern, im Alarm 1× anzeigen, 2× quittieren. 1 s halten: Untermenü öffnen, erneut 1 s halten: zurück. Display geht nach 1 min aus. Leertaste wirkt wie der Knopf.</p>
+<p id="time"></p><div id="alarm"></div><p><a href="/alarme" style="color:#69dfc8">Alle Alarmarten ansehen</a></p><div id="notes"></div><h2>Bildschirmseiten</h2><p>Spalten = Hauptmenü, eingerückte Karten = Untermenü (1 s halten). Gelb umrandet: aktuell angezeigt.</p><section></section>
+<h2>Controller</h2><div id="panel"></div><p id="ver"></p><h2>Einstellungen <a href="/einstellungen" style="color:#69dfc8;font-size:14px;margin-left:10px">✎ Bearbeiten</a><a href="/alarme" style="color:#69dfc8;font-size:14px;margin-left:14px">⚑ Alarme und Schwellen</a></h2><dl></dl>
+<script>
+const el=s=>document.querySelector(s), put=(s,v)=>el(s).textContent=v
+function add(parent,tag,text){const item=document.createElement(tag);item.textContent=text;parent.append(item);return item}
+const labels={Device:'USB-Gerät',Listen:'Webadresse',Interface:'Netzwerk',Disks:'SMART-Laufwerke',Pools:'Erwartete ZFS-Pools',CPUAlarmC:'CPU-Grenze (°C)',DiskAlarmC:'Laufwerksgrenze (°C)',FullPercent:'Belegung (%)',IdleSeconds:'Anzeige (s)',AlarmSeconds:'Alarmdauer (s)',OfflineSeconds:'USB-Ausfall (s)',TaskHours:'Task-Zeitraum (h)',Ignored:'Abgewählte Laufwerke',RootFullPercent:'Systemplatte voll (%)',PoolFullPercent:'ZFS-Pool voll (%)',RAMPercent:'RAM voll (%)',RAMTempC:'RAM-Temperatur (°C)',NICTempC:'Netzwerkkarte (°C)',Shelly:'Shelly-Steckdose',NICs:'Überwachte Netzwerkkarten',IgnoredNICs:'Abgewählte Netzwerkkarten'}
+async function refresh(){
+try{
+const s=await (await fetch('/status',{signal:AbortSignal.timeout(4500)})).json()
+put('#link',s.USB);put('#time','Messung · '+new Date(s.Updated).toLocaleString('de-DE'))
+put('#alarm',[...(s.Alarms||[]).map(x=>'Aktiv · '+x),...(s.Panel?.Pending||[]).map(x=>'Unquittiert · '+x)].join('\n'))
+put('#ver','Version '+(s.Version||'–'));key.disabled=s.Config.Device!='virtuell';put('#notes',(s.Notes||[]).join('  ·  '))
+el('section').replaceChildren();setTimeout(mark)
+for(const [i,m] of (s.Menu||[]).entries()){const col=add(el('section'),'div','');col.className='col'
+const a=add(col,'article','');a.dataset.p=i;a.dataset.s=-1;add(a,'h3',String(i+1).padStart(2,'0')+'   '+m.Title+(m.Sub?.length?'  ›':''));if(i==0)a.classList.add(m.Lines[0]=='OK'?'ok':'bad');if(i==0&&m.Lines[0]=='OK')add(a,'p','OK').className='big';else m.Lines.filter(v=>v).forEach(v=>add(a,'div',v))
+for(const [j,x] of (m.Sub||[]).entries()){const b=add(col,'article','');b.className='sub';b.dataset.p=i;b.dataset.s=j;const h=add(b,'h3','');add(h,'span','UNTER '+(j+1)+'/'+m.Sub.length).className='tag';h.append(x.Title);x.Lines.filter(v=>v).forEach(v=>add(b,'div',v))}}
+const p=s.Panel
+put('#panel',p?['OLED '+(p.Display?'an':'aus'),'Summer '+(p.Buzzer?'an':'aus'),'LED '+(p.Blink?'blinkt':'aus'),p.Confirm?'Zweiter Druck quittiert':p.Page<0?'Alarm':'Seite '+(p.Page+1)+(p.Sub>=0?' · Unterseite '+(p.Sub+1):'')].join('   ·   '):'Keine aktuelle Rückmeldung')
+el('dl').replaceChildren()
+for(const [k,v] of Object.entries(s.Config)){add(el('dl'),'dt',labels[k]||k);add(el('dl'),'dd',Array.isArray(v)?v.join(', ')||'–':v||'automatisch')}
+}catch{put('#link','Dienst nicht erreichbar · Daten veraltet')}
+setTimeout(refresh,3000)}
+const cx=el('#oled').getContext('2d'),key=el('#key');let audio,osc,down=false
+function glyphs(t,x0,y0,size,h,color){cx.font='bold '+size+'px monospace';cx.textBaseline='top';const sx=8/cx.measureText('M').width,sy=h/size;cx.fillStyle=color;
+[...t.slice(0,32)].forEach((ch,j)=>{cx.setTransform(sx,0,0,sy,x0+j*8,y0);cx.fillText(ch,0,0)});cx.setTransform(1,0,0,1,0,0)}
+// wie firmware/main.py: Kopf 8x8 gedimmt, Linie, 3 Zeilen 8x16
+function draw(lines){cx.fillStyle='#000';cx.fillRect(0,0,256,64);if(!lines)return
+glyphs(lines[0],0,0,10,9,'rgba(255,214,120,.6)');cx.fillStyle='rgba(255,214,120,.2)';cx.fillRect(0,9,256,1)
+if(lines.length==2){const w=lines[1].slice(0,8);cx.font='bold 40px monospace';cx.textBaseline='top';const sx=32/cx.measureText('M').width;cx.fillStyle='#ffd678';[...w].forEach((ch,j)=>{cx.setTransform(sx,0,0,32/40,(256-32*w.length)/2+j*32,21);cx.fillText(ch,0,0)});cx.setTransform(1,0,0,1,0,0);return}
+lines.slice(1,4).forEach((l,i)=>glyphs(l,0,12+i*17,16,16,'#ffd678'))}
+function tone(on){if(!el('#sound').checked)on=false
+if(on&&!osc){audio=audio||new AudioContext();osc=audio.createOscillator();const g=audio.createGain();g.gain.value=.05;osc.frequency.value=2700;osc.connect(g).connect(audio.destination);osc.start()}
+if(!on&&osc){osc.stop();osc=null}}
+function press(v){if(v==down||key.disabled)return;down=v;key.classList.toggle('down',v);fetch('/key',{method:'POST',body:v?'down':'up'}).catch(()=>{})}
+key.addEventListener('pointerdown',e=>{key.setPointerCapture(e.pointerId);press(true)})
+for(const ev of['pointerup','pointercancel','lostpointercapture'])key.addEventListener(ev,()=>press(false))
+addEventListener('keydown',e=>{if(e.code=='Space'&&!e.repeat){e.preventDefault();press(true)}})
+addEventListener('keyup',e=>{if(e.code=='Space'){e.preventDefault();press(false)}})
+addEventListener('blur',()=>press(false))
+let last=null
+function mark(){const d=last;for(const a of document.querySelectorAll('.col article'))a.classList.toggle('now',!!(d&&d.Lines&&!d.Alarm&&+a.dataset.p==d.Page&&+a.dataset.s==d.Sub))}
+async function display(){try{const d=await(await fetch('/display',{signal:AbortSignal.timeout(2000)})).json()
+draw(d.Lines);last=d;mark();el('#led').classList.toggle('blink',d.LED);el('#led').classList.toggle('pulse',!d.LED&&d.Pulse);put('#ledtxt',d.LED?'ALARM':d.Pulse?'BACKUP':'LED');el('#buzz').classList.toggle('on',d.Buzzer);put('#buzz',d.Buzzer?'Summer an':'Summer aus');tone(d.Buzzer)
+}catch{draw(['PBS','nicht erreichbar','',''])}setTimeout(display,200)}
+display()
+refresh()
+</script></html>

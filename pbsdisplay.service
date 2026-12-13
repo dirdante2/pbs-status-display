@@ -1,0 +1,16 @@
+[Unit]
+Description=PBS USB Frontdisplay
+After=local-fs.target proxmox-backup.service
+
+[Service]
+ExecStart=/opt/pbsdisplay/pbsdisplay -config /opt/pbsdisplay/config.json
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
