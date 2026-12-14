@@ -89,6 +89,7 @@ func session(c Config) error {
 				if buf[i] == '\n' {
 					var p Panel
 					if json.Unmarshal(line, &p) == nil && p.Pending != nil {
+						notePanel(p)
 						mu.Lock()
 						state.Panel = &p
 						state.LastReply = time.Now()

@@ -38,6 +38,21 @@ func TestTasks(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+func TestTaskAck(t *testing.T) {
+	row := []byte(`[{"worker-type":"backup","worker-id":"ack","endtime":95,"status":"ERR"}]`)
+	var s Snapshot
+	tasks(&s, row, 50)
+	if len(s.Alarms) != 1 {
+		t.Fatal(s.Alarms)
+	}
+	notePanel(Panel{Pending: s.Alarms})
+	notePanel(Panel{Pending: []string{}})
+	s = Snapshot{}
+	tasks(&s, row, 50)
+	if len(s.Alarms) != 0 || len(s.f.Tasks.Failed) != 1 {
+		t.Fatal("quittiert", s.Alarms)
+	}
+}
 func TestWire(t *testing.T) {
 	s := Snapshot{Menu: []Menu{{Page: pg("Äabcdefghijklmnopqrstuvwxyz0123456789", "x"), Sub: []Page{pg("S", "1")}}}}
 	b, e := wire(s, Config{IdleSeconds: 60, AlarmSeconds: 60, OfflineSeconds: 20})

@@ -4,8 +4,47 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 )
+
+// taskAck merkt sich quittierte Backup-/Verify-Fehler, nur im Speicher (nach Neustart wieder sichtbar).
+// shown = Task-Alarme, die das Display als offen gemeldet hat; verschwinden sie aus Pending, gelten sie als quittiert.
+var taskAck = struct {
+	sync.Mutex
+	shown, done map[string]bool
+}{shown: map[string]bool{}, done: map[string]bool{}}
+
+func taskAlarm(a string) bool {
+	return strings.HasPrefix(a, "Backup ") || strings.HasPrefix(a, "Verify ")
+}
+
+// notePanel wertet die Antwort des Displays aus (virtuell und USB).
+func notePanel(p Panel) {
+	pending := map[string]bool{}
+	for _, a := range p.Pending {
+		pending[a] = true
+	}
+	taskAck.Lock()
+	defer taskAck.Unlock()
+	for a := range taskAck.shown {
+		if !pending[a] {
+			taskAck.done[a] = true
+			delete(taskAck.shown, a)
+		}
+	}
+	for a := range pending {
+		if taskAlarm(a) {
+			taskAck.shown[a] = true
+		}
+	}
+}
+
+func taskAcked(a string) bool {
+	taskAck.Lock()
+	defer taskAck.Unlock()
+	return taskAck.done[ascii(a)]
+}
 
 func tasks(s *Snapshot, b []byte, cut int64) {
 	var rows []map[string]interface{}
@@ -53,7 +92,9 @@ func tasks(s *Snapshot, b []byte, cut int64) {
 			label = "Backup "
 		}
 		msg := label + get("worker-id") + " " + time.Unix(int64(end), 0).Format("02.01 15:04:05")
-		s.alarm(msg)
+		if !taskAcked(msg) {
+			s.alarm(msg)
+		}
 		failed = append(failed, msg)
 	}
 	s.f.Tasks = &TaskSum{running, done, fail, failed}

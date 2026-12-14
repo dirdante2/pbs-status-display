@@ -31,7 +31,7 @@ var catalog = []AlarmDef{
 	{"Laufwerk fehlt", "erwartetes Laufwerk ist nicht vorhanden", "", "", 0, 0, []string{"Disk fehlt "}},
 	{"SMART-Fehler", "SMART-Gesamtstatus nicht bestanden", "", "", 0, 0, []string{"SMART "}},
 	{"Laufwerk zu heiß", "Laufwerkstemperatur erreicht die Schwelle", "DiskAlarmC", "°C", 20, 90, []string{"Disk heiss "}},
-	{"Backup/Verify fehlgeschlagen", "abgeschlossener Task mit Status ungleich OK im Zeitraum", "TaskHours", "h", 1, 8760, []string{"Backup ", "Verify "}},
+	{"Backup/Verify fehlgeschlagen", "abgeschlossener Task mit Status ungleich OK im Zeitraum, bis quittiert (bis Neustart)", "TaskHours", "h", 1, 8760, []string{"Backup ", "Verify "}},
 	{"RAM zu heiß", "Temperatur eines RAM-Moduls (SPD-Sensor) erreicht die Schwelle", "RAMTempC", "°C", 30, 100, []string{"RAM heiss "}},
 	{"Netzwerkkarte ohne Link", "überwachte Netzwerkkarte hat keine Verbindung (Kabel, Switch)", "", "", 0, 0, []string{"Netzwerkkarte ohne Link "}},
 	{"Netzwerkkarte fehlt", "überwachte Netzwerkkarte ist nicht mehr vorhanden", "", "", 0, 0, []string{"Netzwerkkarte fehlt "}},

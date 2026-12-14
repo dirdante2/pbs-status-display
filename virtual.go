@@ -75,6 +75,7 @@ func virtual() {
 					ui.fit(counts(menus))
 					ui.update(now, alarms)
 					st := ui.state(now)
+					notePanel(st)
 					mu.Lock()
 					state.Panel = &st
 					state.LastReply = time.Now()
