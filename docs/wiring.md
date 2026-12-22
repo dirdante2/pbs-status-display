@@ -12,7 +12,7 @@ A free internal **USB 2.0 header** on the mainboard (9-pin, e.g. `USB_3_4` or `U
 direct USB 2.0-header-to-USB-C cable to the RP2040 Zero. Check orientation and the D+/D− lines of the cable.
 
 - No second power source. All GNDs together.
-- The Zero's 3V3 supplies OLED and LED, its 5V pin (from USB) supplies the buzzer. Never connect 5V to a GPIO.
+- The Zero's 3V3 supplies only the OLED, its 5V pin (from USB) supplies buzzer and LED. Never connect 5V to a GPIO.
 
 ## 2 · OLED and push button
 
@@ -26,9 +26,9 @@ direct USB 2.0-header-to-USB-C cable to the RP2040 Zero. Check orientation and t
 | GP4 | OLED DC / A0 | data / command |
 | GP3 | OLED RES / RST | reset |
 | GP2 | button, other side to GND | normally open, internal pull-up |
-| 5V | buzzer + | buzzer supply |
+| 5V | buzzer +, and LED + through 1 kΩ | buzzer and LED supply |
 | GP1 | 1 kΩ, then base of Q1 (TIP120) | buzzer |
-| GP0 | gate stage Q2 | button LED (PWM) |
+| GP0 | 1 kΩ, then base of Q2 (TIP120) | button LED (PWM) |
 
 The OLED module must be set to 4-wire SPI (check solder jumpers on your module).
 
@@ -47,39 +47,37 @@ The OLED module must be set to 4-wire SPI (check solder jumpers on your module).
 
 - Use an active buzzer rated for about 3–5 V. It gets less than 5 V, as the TIP120 drops part of it.
 - GP1 reaches the base only through the 1 kΩ resistor. GP1 high switches the buzzer on.
-- The metal tab is connected to the collector: insulate it.
+- The metal tab is connected to the collector: insulate it. It must not touch the tab of the LED transistor either.
 
 ## 4 · Push button with red LED (4 wires)
 
 | Wire (per datasheet of the button) | Connection |
 |---|---|
-| red · LED + | 3V3 through 1 kΩ |
-| black · LED − | drain of Q2 (pin 3) |
+| red · LED + | 5V through 1 kΩ |
+| black · LED − | Q2 TIP120 pin 2 (collector) |
 | green + green · switch | one to GP2, the other to GND, any order |
 
 Check on the loose button that the green wires only conduct while pressed.
 
-```
-3V3 ──[ 1 kΩ ]── (+) red LED (−) ───── D (3)
-                                        │
-GP0 ──[ 330 Ω ]──┬──────────────────── G (1)   Q2 AO3400A
-                 │                      │
-             [ 100 kΩ ]                S (2)
-                 │                      │
-GND ─────────────┴──────────────────────┘
-```
+The LED uses the same TIP120 stage as the buzzer, plus its own series resistor:
 
-The 1 kΩ assumes an LED without built-in resistor and unknown ratings: at about 2.0 V forward voltage,
-(3.3 V − 2.0 V) / 1 kΩ ≈ 1.3 mA. Do not bridge the resistor even if the LED is dim; reduce it only after
-checking the LED's ratings. The 330 Ω at the gate does not limit the LED current.
-LED− goes to Q2's drain only. GP0 high switches the LED on, independent of GP1 and GP2.
+| From | To |
+|---|---|
+| Zero 5V through 1 kΩ | LED + (red) |
+| LED − (black) | TIP120 pin 2 (collector) |
+| GP0 through 1 kΩ | TIP120 pin 1 (base) |
+| Zero GND | TIP120 pin 3 (emitter) |
+
+- Do not leave out the 1 kΩ at the LED. For an LED without built-in resistor, about 2.0 V forward voltage and roughly 0.7 V
+  across the TIP120, about 2.3 mA flow. Reduce it only after checking the LED's ratings.
+- GP0 high switches the LED on, independent of GP1 and GP2. The base resistor does not limit the LED current.
 
 ## 5 · Before power-up
 
 1. Solder and plug only without power.
-2. Check pin labels, polarity, SPI mode and that 5V only goes to the buzzer.
+2. Check pin labels, polarity, SPI mode and that 5V only goes to the buzzer and the LED resistor.
 3. Check 3V3 and 5V against GND and each other for shorts.
 4. Keep SPI wires short.
 5. Test the Zero alone on USB first, then add the OLED, then LED and buzzer one at a time.
 
-References: mainboard manual (USB header pinout), Waveshare RP2040-Zero pinout, TIP120 and AO3400A datasheets.
+References: mainboard manual (USB header pinout), Waveshare RP2040-Zero pinout, TIP120 datasheet.

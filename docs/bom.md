@@ -6,12 +6,8 @@
 | 1 | 2.08″ OLED, SH1122 controller, 256 × 64, white | 4-wire SPI, 3.3 V; module PCB about 75.5 × 19.4 mm |
 | 1 | Push button 12 mm, momentary, red ring LED | 4 wires (LED +/−, 2 × switch), bore Ø 12.2 mm |
 | 1 | Active piezo buzzer, about 3–5 V | two pins, runs from 5 V |
-| 1 | TIP120 Darlington transistor, TO-220 | low-side switch for the buzzer, insulate the metal tab |
-| 1 | AO3400A N-channel MOSFET, SOT-23 | low-side switch for the LED |
-| 1 | SOT-23 to DIP adapter | for perfboard, optional |
-| 2 | Resistor 1 kΩ | TIP120 base; LED series resistor (start value) |
-| 1 | Resistor 330 Ω | LED gate resistor |
-| 1 | Resistor 100 kΩ | LED gate pull-down |
+| 2 | TIP120 Darlington transistor, TO-220 | low-side switches for buzzer and LED, insulate the metal tabs |
+| 3 | Resistor 1 kΩ | 2 × TIP120 base, 1 × in series with the LED |
 | 1 | Cable: internal USB 2.0 header (9-pin) to USB-C | data + power, direct cable |
 | – | Perfboard, wires, heat shrink | |
 | 4 | M2 screws + 4 clamp plates | RP2040 Zero on standoffs |

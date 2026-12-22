@@ -49,7 +49,7 @@ acknowledges. The LED keeps blinking until acknowledged; a running backup makes 
 ## Hardware in short
 
 RP2040 Zero · 2.08″ SH1122 OLED (SPI) · 12 mm push button with red ring LED · active piezo buzzer ·
-TIP120 · AO3400A MOSFET · 4 resistors · internal USB 2.0 header to USB-C cable.
+2 × TIP120 · 3 resistors (1 kΩ) · internal USB 2.0 header to USB-C cable.
 
 ![Wiring diagram](docs/images/wiring/wiring.png)
 

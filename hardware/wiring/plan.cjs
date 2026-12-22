@@ -24,24 +24,23 @@ for(let i=0;i<2;i++){
 let x=30+i*700
 box(x,610,680,345)
 t(x+24,628,i?'02   Red button LED':'01   Active piezo buzzer',25)
-t(x+26,688,i?'3V3':'5V',20,red);l(x+79,702,x+525,702,red)
+t(x+26,688,'5V',20,red);l(x+79,702,x+525,702,red)
 if(i){box(x+110,679,119,46,'#ffebd4');t(x+131,688,'1 kΩ');t(x+246,670,'red',17,red)}
 box(x+297,679,164,46,ink);t(x+310,689,i?'+    LED      −':'+  Buzzer  −',20,white)
 l(x+461,702,x+525,702);l(x+525,702,x+525,754)
 if(i)t(x+538,707,'black',15)
 box(x+405,754,245,122,'#dfeaf1')
-t(x+419,760,i?'D  (3)':'C  (2)');t(x+419,802,i?'G  (1)':'B  (1)');t(x+419,841,i?'S  (2)':'E  (3)')
-t(x+513,785,'Q'+(i+1),18);t(x+513,815,i?'AO3400A':'TIP120',20)
+t(x+419,760,'C  (2)');t(x+419,802,'B  (1)');t(x+419,841,'E  (3)')
+t(x+513,785,'Q'+(i+1),18);t(x+513,815,'TIP120',20)
 t(x+26,802,i?'GP0':'GP1',20,blue);l(x+82,815,x+405,815,blue)
-box(x+110,792,119,46,'#ffebd4');t(x+131,802,i?'330 Ω':'1 kΩ')
-if(i){l(x+310,815,x+310,918);dot(x+310,815,blue);box(x+252,845,116,43,'#ffebd4');t(x+271,855,'100 kΩ',19);dot(x+310,918)}
+box(x+110,792,119,46,'#ffebd4');t(x+131,802,'1 kΩ')
 l(x+525,876,x+525,918);l(x+82,918,x+525,918);t(x+26,904,'GND')
 }
 box(30,975,1380,78);t(53,998,'03   Push button · NO',23)
 t(466,999,'GP2');l(525,1016,810,1016,green);dot(810,1016,green);l(810,1016,903,988);dot(915,1016,green);l(915,1016,1210,1016,green);t(1227,999,'GND')
 t(640,985,'green',18,green);t(1040,985,'green',18,green)
 t(38,1067,'All 5V, 3V3 and GND connections go to the Zero. Never connect 5V to a GPIO.  •  Functional diagram, not the physical pin order.',19)
-t(38,1100,'LED: 1 kΩ is a starting value. TIP120: the metal tab is the collector, insulate it. Active buzzer rated for about 3–5 V.',18,gray)
+t(38,1100,'LED: keep the 1 kΩ in series. TIP120: each metal tab is a collector, insulate both. Active buzzer rated for about 3–5 V.',18,gray)
 fs.writeFileSync(process.argv[2]||'wiring.svg','<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1140" font-family="Arial">'+a.map(([k,x,y,u,v,c])=>k==='text'?'<text x="'+x+'" y="'+(y+v)+'" fill="'+c+'" font-size="'+v+'">'+u.replace(/  +/g,m=>'\u00a0'.repeat(m.length))+'</text>':k==='rect'?'<rect x="'+x+'" y="'+y+'" width="'+u+'" height="'+v+'" fill="'+c+'"/>':'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+c+'" stroke-width="4"/>').join('')+'</svg>')
 
 
