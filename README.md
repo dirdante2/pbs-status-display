@@ -27,7 +27,7 @@ the whole thing is usable (and testable) without building anything.
 | Storage | datastores, root filesystem, ZFS pools, scrub/resilver progress | one per datastore and pool, with read/write rate |
 | Backups | running / OK / failed backup and verify tasks | one per failed task |
 | Disks | SMART status and hottest disk | one per disk |
-| Network | IPv4, traffic | one per physical NIC: link, speed, bond, temperature |
+| Network | IPv4, total traffic of all NICs | two per physical NIC: link, speed, bond, traffic, temperature; total in/out since boot |
 
 <p>
 <img src="docs/images/oled/ok.png" width="49%" alt="OLED start page OK">

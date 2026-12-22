@@ -17,9 +17,9 @@ func num(s string) float64   { v, _ := strconv.ParseFloat(s, 64); return v }
 func glob(s string) []string { paths, _ := filepath.Glob(s); return paths }
 
 type counters struct {
-	total, idle, rx, tx, energy float64
-	nic                         map[string][2]float64
-	at                          time.Time
+	total, idle, energy float64
+	nic                 map[string][2]float64
+	at                  time.Time
 }
 
 func fast(c Config, old *counters) Snapshot {
@@ -148,16 +148,6 @@ func fast(c Config, old *counters) Snapshot {
 				break
 			}
 		}
-		base := "/sys/class/net/" + iface + "/statistics/"
-		n.rx = num(read(base + "rx_bytes"))
-		n.tx = num(read(base + "tx_bytes"))
-		rate := func(x, y float64) string {
-			if old.at.IsZero() || x < y {
-				return "--"
-			}
-			return fmt.Sprintf("%.1f Mb/s", (x-y)*8/dt/1e6)
-		}
-		s.f.In, s.f.Out = rate(n.rx, old.rx), rate(n.tx, old.tx)
 	} else {
 		s.note("Netzwerkschnittstelle fehlt")
 	}
@@ -166,7 +156,9 @@ func fast(c Config, old *counters) Snapshot {
 	s.f.Iface, s.f.IP = iface, ip
 	s.f.Up = fmt.Sprintf("%dd %02dh %02dm", int(up)/86400, int(up)/3600%24, int(up)/60%60)
 	// Netzwerkkarten einzeln: Link, Geschwindigkeit, Verkehr, Temperatur
+	// Hauptseite: Summe aller physischen Karten; fehlt der Wert einer Karte, bleibt auch die Summe offen
 	n.nic = map[string][2]float64{}
+	sumIn, sumOut, all := 0., 0., true
 	temps := map[string]float64{}
 	for _, t := range s.f.NICTemp {
 		temps[t.Name] = t.C
@@ -176,7 +168,7 @@ func fast(c Config, old *counters) Snapshot {
 			continue
 		}
 		name := filepath.Base(p)
-		x := NIC{Name: name, Up: read(p+"/carrier") == "1", Temp: "--", In: "--", Out: "--"}
+		x := NIC{Name: name, Up: read(p+"/carrier") == "1", Temp: "--", In: "--", Out: "--", RX: -1, TX: -1}
 		if sp := num(read(p + "/speed")); x.Up && sp > 0 {
 			x.Speed = fmt.Sprintf("%g Gbit/s", sp/1000)
 			if sp < 1000 {
@@ -192,12 +184,21 @@ func fast(c Config, old *counters) Snapshot {
 		if t, ok := temps[name]; ok {
 			x.Temp = fmt.Sprintf("%.0fC", t)
 		}
-		rx, tx := num(read(p+"/statistics/rx_bytes")), num(read(p+"/statistics/tx_bytes"))
-		n.nic[name] = [2]float64{rx, tx}
-		if o, ok := old.nic[name]; ok && !old.at.IsZero() && rx >= o[0] && tx >= o[1] {
-			x.In, x.Out = fmt.Sprintf("%.1f", (rx-o[0])*8/dt/1e6), fmt.Sprintf("%.1f", (tx-o[1])*8/dt/1e6)
+		ok := false
+		if r, t := read(p+"/statistics/rx_bytes"), read(p+"/statistics/tx_bytes"); r != "" && t != "" {
+			x.RX, x.TX = num(r), num(t)
+			n.nic[name] = [2]float64{x.RX, x.TX}
+			if o, seen := old.nic[name]; seen && !old.at.IsZero() && x.RX >= o[0] && x.TX >= o[1] {
+				in, out := (x.RX-o[0])*8/dt/1e6, (x.TX-o[1])*8/dt/1e6
+				x.In, x.Out = fmt.Sprintf("%.1f", in), fmt.Sprintf("%.1f", out)
+				sumIn, sumOut, ok = sumIn+in, sumOut+out, true
+			}
 		}
+		all = all && ok
 		s.f.NICs = append(s.f.NICs, x)
+	}
+	if all && len(s.f.NICs) > 0 {
+		s.f.In, s.f.Out = fmt.Sprintf("%.1f Mb/s", sumIn), fmt.Sprintf("%.1f Mb/s", sumOut)
 	}
 	present := map[string]NIC{}
 	for _, x := range s.f.NICs {

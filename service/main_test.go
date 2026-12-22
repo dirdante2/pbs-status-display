@@ -81,9 +81,12 @@ func TestWire(t *testing.T) {
 }
 func TestMenu(t *testing.T) {
 	f := Facts{SlowDone: true, Root: &Store{Name: "/", Pct: 34, Free: "55.0 GiB frei"}, Stores: []Store{{Name: "a", Pct: 50, Free: "1 TiB frei"}, {Name: "b", Missing: true}}, Pools: []Pool{{"a", "ONLINE", "60%", "RESILVER 45.0%", "Fehler Lese 0 Schr 0 Pruef 0"}, {"b", "FEHLT", "", "", ""}}, PoolIO: map[string][2]float64{"a": {12.3e6, 4e6}}, Disks: []Disk{{"ata-X", "OK", "40C"}}, Tasks: &TaskSum{Failed: []string{"Backup vm"}}}
-	f.NICs = []NIC{{Name: "enp1s0", Speed: "2.5 Gbit/s", Master: "bond0", In: "1.0", Out: "2.0", Temp: "48C", Up: true}, {Name: "enp2s0", In: "--", Out: "--", Temp: "--"}}
+	f.NICs = []NIC{{Name: "enp1s0", Speed: "2.5 Gbit/s", Master: "bond0", In: "1.0", Out: "2.0", Temp: "48C", Up: true, RX: 1.5 * (1 << 40), TX: 2.5 * (1 << 30)}, {Name: "enp2s0", In: "--", Out: "--", Temp: "--", RX: -1, TX: 0}}
+	f.Up = "0d 01h 02m"
 	m := buildMenu(f, []string{"Pool fehlt b"})
-	if n := m[5].Sub; len(n) != 2 || n[0].Title != "NIC enp1s0 (bond0)" || n[0].Lines[0] != "AKTIV 2.5 Gbit/s" || n[1].Lines[0] != "KEIN LINK" {
+	if n := m[5].Sub; len(n) != 4 || m[5].Title != "NETZ GESAMT" || n[0].Title != "NIC enp1s0 (bond0)" || n[0].Lines[0] != "AKTIV 2.5 Gbit/s" || n[2].Lines[0] != "KEIN LINK" ||
+		n[1].Title != "NIC enp1s0 SEIT START" || n[1].Lines[0] != "IN  1.50 TiB" || n[1].Lines[1] != "OUT 2.5 GiB" || n[1].Lines[2] != "seit 0d 01h 02m" ||
+		n[3].Lines[0] != "IN  --" || n[3].Lines[1] != "OUT 0.0 MiB" {
 		t.Fatal(n)
 	}
 	if len(m) != 6 || len(m[2].Sub) != 5 || len(m[4].Sub) != 1 || len(m[3].Sub) != 1 || len(m[0].Sub) != 1 || m[0].Title != "ALARME" {

@@ -81,7 +81,7 @@ saving writes the file atomically and applies immediately, no restart needed.
 |---|---|---|
 | `Device` | `virtuell` | `virtuell` = display only on the web page; otherwise `/dev/serial/by-id/…` (preferred) or `/dev/ttyACM…` |
 | `Listen` | `127.0.0.1:8787` | web address; file only |
-| `Interface` | empty | network interface for the overview; empty = default IPv4 route |
+| `Interface` | empty | network interface whose IPv4 address is shown; empty = default IPv4 route |
 | `Shelly` | empty | base URL of a Shelly plug, e.g. `http://192.0.2.20`; empty = off |
 | `ShellyChannel` | `0` | channel of the Shelly, counted from 0 (power strip: 0 to 3) |
 | `Pools` | `[]` | expected ZFS pools; missing ones raise an alarm |

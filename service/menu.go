@@ -17,6 +17,7 @@ type Disk struct{ ID, Health, Temp string }
 type NIC struct {
 	Name, Speed, Master, In, Out, Temp string
 	Up                                 bool
+	RX, TX                             float64 // Byte seit Systemstart, <0 = nicht lesbar
 }
 type TaskSum struct {
 	Running, Done, Fail int
@@ -214,11 +215,25 @@ func buildMenu(f Facts, alarms []string) []Menu {
 		if x.Up {
 			link = "AKTIV " + dash(x.Speed)
 		}
-		nics = append(nics, pg(title, link, "IN "+x.In+"  OUT "+x.Out+" Mb/s", "Temperatur "+x.Temp))
+		nics = append(nics, pg(title, link, "IN "+x.In+"  OUT "+x.Out+" Mb/s", "Temperatur "+x.Temp),
+			pg("NIC "+x.Name+" SEIT START", "IN  "+traffic(x.RX), "OUT "+traffic(x.TX), "seit "+dash(f.Up)))
 	}
-	m = append(m, Menu{pg("NETZ "+dash(f.Iface), "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
+	m = append(m, Menu{pg("NETZ GESAMT", "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 
 	return m
+}
+
+// traffic: Byte seit Systemstart; <0 = nicht lesbar
+func traffic(b float64) string {
+	switch {
+	case b < 0:
+		return "--"
+	case b >= 1<<40:
+		return fmt.Sprintf("%.2f TiB", b/(1<<40))
+	case b >= 1<<30:
+		return fmt.Sprintf("%.1f GiB", b/(1<<30))
+	}
+	return fmt.Sprintf("%.1f MiB", b/(1<<20))
 }
 
 // size: Byte als GiB, unter 1 GiB als MiB; 0 = unbekannt
