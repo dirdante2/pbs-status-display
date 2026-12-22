@@ -14,12 +14,11 @@
 | 1 | Cable: internal USB 2.0 header (9-pin) to USB-C | data + power, direct cable |
 | – | Perfboard, wires, heat shrink | |
 | 4 | M2 screws + 4 clamp plates | RP2040 Zero on standoffs |
-| 4 | M2 screws | OLED from behind into the front panel |
-| 4 | M3 screws | module into the 3.5″ bay (side holes) |
+| 4 | OLED screws matched to Ø 2.2 blind holes | Test grip on the front sample and keep penetration below 2 mm |
+| 4 | Bay fasteners for Ø 3 unthreaded side holes | PC bay only. For a panel cutout, provide pull-out retention as required. |
 | 2 | Cable ties | strain relief |
 | – | 3D-printed enclosure (PETG or PLA) | see [hardware.md](hardware.md) |
 
 All resistors 0.25 W or 0603/0805 SMD, value tolerance uncritical.
 
-Host side: a Proxmox Backup Server with a free internal USB 2.0 header and a free 3.5″ bay
-(or a 5.25″ bay with adapter). Optional: a Shelly Plus Plug / Plug S Gen2/Gen3 for total power.
+Host side: a Proxmox Backup Server with a free internal USB 2.0 header and a free 3.5″ bay, a 5.25″ bay with adapter or a panel cutout. Optional: a Shelly Plus Plug / Plug S Gen2/Gen3 for total power.

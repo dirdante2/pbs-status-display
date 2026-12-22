@@ -37,6 +37,11 @@
 3. Gerätewechsel → Verbindung (virtuell/USB) baut neu auf
 
 ## Deploy
-1. `deploy/deploy.sh` → Tests, Build X.Y.Z.A
+1. `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket
 2. Paket per scp an `HOST` (aus `deploy/.env`) → `install.sh`
-3. Neustart pbsdisplay → is-active
+3. `install.sh`: Config behalten, Neustart pbsdisplay → is-active
+
+## Release
+1. X.Y.Z in `service/main.go`, Abschnitt in `CHANGELOG.md`, commit, push
+2. `deploy/release.sh` → Tests, Build, Paket, ZIPs, SHA256SUMS → GitHub-Release `vX.Y.Z`
+3. `install.sh` ohne Binärdatei daneben → neuestes Release laden → SHA256 prüfen → installieren

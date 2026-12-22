@@ -1,6 +1,13 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.2.0 – 2026-12-22
+- neu: fertige Binärdatei als GitHub-Release, Installation und Update mit einem Befehl
+- neu: Installer erkennt den Controller und startet den Dienst
+- neu: Gehäuse V6 für 3,5-Zoll-Schacht und Einbauausschnitt mit Rastdeckel
+- neu: Gerätetest und Demo-Modus für den Controller, `firmware/flash.sh`
+- neu: Nachbau-Anleitung `docs/build.md`
+- geändert: Dateien nach Dienst, Firmware, Hardware und Doku geordnet
+- behoben: Anzeige um 180° gedreht und vertikal versetzt
 - neu: quittierte Backup-/Verify-Fehler verschwinden aus den Alarmen (nur im Speicher, nach Neustart wieder da)
 
 ## 0.1.0 – 2026-12-14

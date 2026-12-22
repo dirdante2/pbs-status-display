@@ -55,7 +55,7 @@ type Status struct {
 }
 
 // version wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
-var version = "0.1.0"
+var version = "0.2.0"
 var mu sync.Mutex
 
 // cfg liefert die aktuelle Konfiguration (im Web änderbar).

@@ -12,7 +12,7 @@ key = Pin(2, Pin.IN, Pin.PULL_UP)
 rst = Pin(3, Pin.OUT, value=0)
 dc = Pin(4, Pin.OUT, value=0)
 cs = Pin(5, Pin.OUT, value=1)
-spi = SPI(0, baudrate=4000000, sck=Pin(6), mosi=Pin(7), miso=Pin(8))
+spi = SPI(0, baudrate=4000000, sck=Pin(6), mosi=Pin(7), miso=None)
 time.sleep_ms(20)
 rst(1)
 time.sleep_ms(50)
@@ -23,7 +23,8 @@ def send(data, mode=0):
     spi.write(data)
     cs(1)
 
-send(bytes.fromhex("ae40a0c08170a83fad81d550d300d922db35dc3530a4a6"))
+# SH1122: 180 Grad, Startzeile 32 gegen vertikalen Bildversatz.
+send(bytes.fromhex("aea1c8608170a83fad81d550d300d922db35dc3530a4a6"))
 buf = bytearray(8192)
 fb = framebuf.FrameBuffer(buf, 256, 64, framebuf.GS4_HMSB)
 row = framebuf.FrameBuffer(bytearray(256), 256, 8, framebuf.MONO_HLSB)
@@ -65,11 +66,20 @@ def valid_menu(menu):
     return (isinstance(menu, list) and menu and all(
         valid_page(m, 5) and isinstance(m[4], list) and all(valid_page(x, 4) for x in m[4]) for m in menu))
 
+# Enable only on a test board. Normal firmware needs no demo_data.py.
+DEMO = False
+if DEMO:
+    from demo_data import snapshot
+    next_sample = 0
+
 poll = select.poll()
 poll.register(sys.stdin, select.POLLIN)
 ui = UI()
 ui.idle = 60000
 ui.duration = 60000
+if DEMO:
+    ui.page = 1
+    ui.until = ui.idle
 menus = [["PBS", "Warte auf Host", "", "", []]]
 counts = [0]
 alarms = []
@@ -88,6 +98,10 @@ while True:
     elapsed += time.ticks_diff(t, tick)
     tick = t
     now = elapsed
+    if DEMO and now >= next_sample:
+        menus, busy = snapshot(now)
+        counts = [len(m[4]) for m in menus]
+        next_sample = now + 2000
     for _ in range(256):
         if not poll.poll(0):
             break
@@ -95,6 +109,10 @@ while True:
         if c == '\n':
             try:
                 data = json.loads(packet.decode())
+                if DEMO:
+                    if data == "demo":
+                        print(json.dumps([ui.state(now), menus[1][:4], busy]))
+                    raise ValueError
                 if data == "bye":
                     # Host fährt geordnet herunter: 5 min Schonfrist statt Alarm
                     grace = now + GRACE
@@ -117,7 +135,7 @@ while True:
         elif len(packet) < 8192:
             if c:
                 packet.append(ord(c))
-    lost = now >= grace and now-last >= timeout
+    lost = not DEMO and now >= grace and now-last >= timeout
     ui.update(now, alarms + ([LOST] if lost else []))
     ui.hold(now, lost)
     if raw != key():

@@ -1,33 +1,43 @@
-# Enclosure
+# V6 enclosure drawings and print files
 
-The display is a module for a **3.5″ drive bay**: outer size 101.6 × 100 × 25.4 mm (W × D × H), front panel
-with the OLED window and the illuminated button, electronics inside, USB cable out through the rear.
+Choose the front to suit the installation. Both versions use the same snap lid, OLED hole pattern and controller mounts. Dimensions are in millimetres. Print the SVG drawings on A3 landscape at 100% and check that the reference line measures 50 mm. The PNGs are for viewing.
 
-> **Status: draft.** Only 15 mm deep front tests have been printed so far. The full enclosure exists as
-> drawings and 3D drafts. Screw points, buzzer and connector are schematic. Measure your parts before printing.
+| Dimension | 3.5″ PC bay | Panel cutout |
+|---|---:|---:|
+| Faceplate, width × height | 101.6 × 25.4 | 111.6 × 35.4 |
+| Closed body behind the faceplate | 101.6 × 25.4 | 101.6 × 25.4 |
+| Overall depth / depth behind front | 100 / 98 | 100 / 98 |
+| Front thickness / overhang on each edge | 2 / 0 | 2 / 5 |
+| OLED centre X / Z from lower left of faceplate | 38.19 / 12.70 | 43.19 / 17.70 |
+| Button centre X / Z from lower left of faceplate | 89 / 12.70 | 94 / 17.70 |
+| OLED mounting axes X | 5 and 77 | 10 and 82 |
+| OLED mounting axes Z | 4.95 and 20.45 | 9.95 and 25.45 |
 
-![Open enclosure, 3D draft](images/enclosure-overview.png)
+Depth excludes the push button, plug and cable bend. The V6 models have been checked digitally. Verify the fit and snap retention with the test pieces before printing the full enclosure.
 
-| Top | Cable exit and strain relief | Front standoffs |
-|---|---|---|
-| ![Top](images/enclosure-top.png) | ![Cable exit](images/enclosure-cable.png) | ![Standoffs](images/enclosure-standoffs.png) |
+## 3.5″ PC bay
 
-## Layout
+The front, sides and lid are flush. Each side has two unthreaded Ø 3 holes, 25 and 85 from the front and 12.7 above the base. Check the mating rails and fasteners.
 
-- **Front**: OLED window 53.2 × 14.8 mm, button bore Ø 12.2 mm (collar Ø 14), both centred at height 12.7 mm.
-  Button centre 89 mm from the left outer edge.
-- **OLED**: four M2 screws from behind through the module PCB into blind holes in the front panel.
-  Hole spacing preliminary 70.5 × 15.6 mm.
-- **RP2040 Zero**: on four M2 standoffs with clamp plates gripping the board edges, USB pointing to the rear.
-- **Buzzer**: on the floor next to the Zero, five sound slots above it in the lid.
-- **Rear**: USB cable exit 12 × 8 mm; two floor loops next to it (6 × 4 mm openings) for cable ties.
-- **Sides**: M3 holes at 25 and 85 mm from the front, 12.7 mm from the bottom (standard 3.5″ positions, verify).
-- **Lid**: separate, with an inner rim; the top 2 mm of the inner walls are reserved for it. Keep BOOTSEL and
-  reset of the Zero reachable for maintenance.
+[Dimensioned SVG](../hardware/enclosure/pc-bay/drawing.svg) · [Interactive 3D view](../hardware/enclosure/pc-bay/view.html) · [15 mm front](../hardware/enclosure/pc-bay/front-test.stl) · [Full kit](../hardware/enclosure/pc-bay/full-kit.stl) · [Assembly](../hardware/enclosure/pc-bay/README.md)
 
-![Dimension drawing](images/enclosure-views.png)
+![PC bay drawing with snap lid and mounting axes](../hardware/enclosure/pc-bay/drawing.png)
 
-[Drawing as SVG (A4, 1:1)](../hardware/enclosure/views.svg)
+## Panel cutout
+
+Start with a **102.2 × 26.0** opening. This allows 0.3 clearance per edge and leaves 4.7 overlap per edge when centred. Check the actual print and corner radii before cutting the final panel. The flange stops inward movement. Provide separate retention if the unit must resist pull-out.
+
+[Dimensioned SVG](../hardware/enclosure/panel-cutout/drawing.svg) · [Interactive 3D view](../hardware/enclosure/panel-cutout/view.html) · [15 mm front](../hardware/enclosure/panel-cutout/front-test.stl) · [Test lid strip](../hardware/enclosure/panel-cutout/lid-test.stl) · [Full kit](../hardware/enclosure/panel-cutout/full-kit.stl) · [Assembly](../hardware/enclosure/panel-cutout/README.md)
+
+![Panel drawing with 5 mm flange and suggested cutout](../hardware/enclosure/panel-cutout/drawing.png)
+
+## Shared geometry
+
+- The OLED window opens from 55.2 × 16.8 inside to 58.4 × 20 outside with a 1.6 × 45° bevel and a 0.4 straight land. The button bore is Ø 12.2.
+- Four Ø 4.8 bosses project 1 from the inner face. Their Ø 2.2 blind holes are 2 deep on a 72 × 15.5 pattern. Check screw grip and keep penetration below 2. The glass should sit without pressure.
+- The 2 thick lid rests on 23.4 high walls and starts 2 behind the front face. The guide rim is 1.4 wide and 2.6 high. Four clips at depths 36 and 74 engage by 0.35. Check the [snap sample](../hardware/enclosure/pc-bay/snap-test.stl) before assembly.
+- The RP2040-Zero sits on four supports with clamp plates. The mounting centres are 24 × 15 apart. USB faces the 12 × 8 rear opening. Two cable tie loops have 6 × 4 free openings.
+- The lid has five 12 × 1.5 sound slots on 3 centres above the buzzer. Fit the lid before sliding the unit into the panel.
 
 ### OLED module (SH1122, 2.08″)
 
@@ -41,17 +51,3 @@ with the OLED window and the illuminated button, electronics inside, USB cable o
 
 Values from the vendor drawing of the module used here. Other modules differ: measure the visible area,
 PCB size and mounting holes on your part. For the button check bore diameter, thread length and depth.
-
-## Files
-
-| File | Content |
-|---|---|
-| [`front-test-v3.stl`](../hardware/enclosure/front-test-v3.stl) | 15 mm front test, current version |
-| [`front-test-v3.cjs`](../hardware/enclosure/front-test-v3.cjs) | generator for it (`node front-test-v3.cjs [out.stl]`) |
-| [`front-test-v1.stl`](../hardware/enclosure/front-test-v1.stl), [`front-test-v2.stl`](../hardware/enclosure/front-test-v2.stl) | earlier front tests (window position and OLED screw points differ) |
-| [`enclosure-open.html`](../hardware/enclosure/enclosure-open.html) | interactive 3D view of the open enclosure (open in a browser, drag to rotate) |
-| [`enclosure.html`](../hardware/enclosure/enclosure.html) | CSS 3D sketch of the closed module (embeddable fragment) |
-| [`views.svg`](../hardware/enclosure/views.svg) | dimension drawing, A4 landscape, 1:1 |
-
-The drafts differ in the window position: the drawing has the window centre at 41 mm, front test V3 at about 38.2 mm.
-V3 is the newer state.

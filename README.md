@@ -1,6 +1,6 @@
 # PBS Status Display
 
-A small front-panel status display for a **Proxmox Backup Server** (PBS) that fits into a 3.5″ drive bay:
+A small front-panel status display for a **Proxmox Backup Server** (PBS) for a 3.5″ drive bay or a panel cutout:
 a 256 × 64 OLED, one illuminated push button, a red LED and a buzzer, driven by an RP2040 Zero over USB.
 
 A Go service on the PBS host collects system, ZFS, SMART, network and backup-task data every two seconds
@@ -10,11 +10,13 @@ acknowledgement on its own, so it keeps alarming even if the host freezes.
 The same service ships a web page with a **virtual display** that behaves exactly like the hardware, so
 the whole thing is usable (and testable) without building anything.
 
-> **Status:** software runs in production on one PBS. The hardware is a prototype: the enclosure exists as
-> drafts and 3D-printed front tests, the firmware has not yet run on the final hardware.
+> **Status:** the service runs in production on one PBS, and the first device has been built (photo, running demo data).
+> Print the front and snap test pieces before the full V6 enclosure kit.
 > The user interface is German (`ALARME`, `SPEICHER`, …).
 
-![Web page with the virtual display](docs/images/screenshot-status.png)
+![Finished device with OLED and illuminated button](docs/images/device/overview.jpeg)
+
+![Web page with the virtual display](docs/images/web/status.png)
 
 ## What it shows
 
@@ -28,10 +30,10 @@ the whole thing is usable (and testable) without building anything.
 | Network | IPv4, traffic | one per physical NIC: link, speed, bond, temperature |
 
 <p>
-<img src="docs/images/oled-ok.png" width="49%" alt="OLED start page OK">
-<img src="docs/images/oled-overview.png" width="49%" alt="OLED overview page">
-<img src="docs/images/oled-zfs.png" width="49%" alt="OLED ZFS sub page">
-<img src="docs/images/oled-alarm.png" width="49%" alt="OLED alarm page">
+<img src="docs/images/oled/ok.png" width="49%" alt="OLED start page OK">
+<img src="docs/images/oled/overview.png" width="49%" alt="OLED overview page">
+<img src="docs/images/oled/zfs.png" width="49%" alt="OLED ZFS sub page">
+<img src="docs/images/oled/alarm.png" width="49%" alt="OLED alarm page">
 </p>
 
 ## Alarms
@@ -49,44 +51,55 @@ acknowledges. The LED keeps blinking until acknowledged; a running backup makes 
 RP2040 Zero · 2.08″ SH1122 OLED (SPI) · 12 mm push button with red ring LED · active 3.3 V piezo buzzer ·
 2 × AO3400A MOSFET · 5 resistors · internal USB 2.0 header to USB-C cable.
 
-![Wiring diagram](docs/images/wiring.png)
+![Wiring diagram](docs/images/wiring/wiring.png)
 
-<img src="docs/images/enclosure-overview.png" width="49%" alt="Open enclosure, 3D draft"> <img src="docs/images/enclosure-top.png" width="49%" alt="Enclosure top view">
+| [3.5″ PC bay · drawing](hardware/enclosure/pc-bay/drawing.svg) | [Panel cutout · drawing](hardware/enclosure/panel-cutout/drawing.svg) |
+|---|---|
+| ![PC bay with lid](docs/images/enclosure/pc-bay.png) | ![Flanged front installed in a panel](docs/images/enclosure/panel-cutout.png) |
 
-## Quick start
+## Install
 
-Try it without hardware (any OS with Go ≥ 1.19):
-
-```sh
-go run . -demo -config config.json
-# open http://127.0.0.1:8787
-```
-
-Demo mode uses made-up data; after one minute a failed backup shows the alarm flow.
-
-Install on a PBS (Debian, amd64, as root):
+On the Proxmox Backup Server (amd64) as root:
 
 ```sh
-go build -o dist/pbsdisplay .        # or use a release binary
-sh install.sh                        # installs to /opt/pbsdisplay + systemd unit
-editor /opt/pbsdisplay/config.json   # "Device": "virtuell" or /dev/serial/by-id/...
-systemctl enable --now pbsdisplay
+curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/download/install.sh | sh
 ```
 
-Then flash the controller, see [docs/software.md](docs/software.md#firmware).
+That is all: it installs the ready-made binary, starts the service and prints the address of the web page. No hardware
+is needed, without a controller the virtual display is used. Run the same command again to update.
+
+**Build the device:** follow the [build guide](docs/build.md). Print files and firmware are attached to the
+[latest release](https://github.com/dirdante2/pbs-status-display/releases/latest).
+
+**Just look at it** with made-up data (any OS with Go ≥ 1.19), then open http://127.0.0.1:8787:
+
+```sh
+cd service && go run . -demo
+```
 
 ## Documentation
 
+- [Build guide](docs/build.md) – from parts to running device, step by step
 - [Software](docs/software.md) – operation, alarm flow, configuration, web pages, USB protocol, firmware, tests
 - [Wiring](docs/wiring.md) – pin assignment, buzzer and LED driver stages, checks before power-up
 - [Bill of materials](docs/bom.md)
-- [Enclosure](docs/hardware.md) – 3.5″ bay module, dimensions, STL front tests, 3D drafts
+- [Enclosure](docs/hardware.md) – V6 bay and panel drawings, STL kits, test pieces and 3D views
+
+## Repository
+
+| Folder | Content |
+|---|---|
+| `service/` | Go service, web pages, installer |
+| `firmware/` | MicroPython firmware, `hardware-test/` for a new board |
+| `hardware/` | print files for both enclosures, wiring diagram generator |
+| `docs/` | documentation and images |
+| `deploy/` | packaging, deployment and release scripts |
 
 ## Screenshots
 
 | Settings | Alarm types and thresholds | Mobile |
 |---|---|---|
-| ![Settings](docs/images/screenshot-settings.png) | ![Alarms](docs/images/screenshot-alarms.png) | ![Mobile](docs/images/screenshot-mobile.png) |
+| ![Settings](docs/images/web/settings.png) | ![Alarms](docs/images/web/alarms.png) | ![Mobile](docs/images/web/mobile.png) |
 
 ## Security
 

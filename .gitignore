@@ -1,8 +1,10 @@
 .cache/
 __pycache__/
 dist/
-pbsdisplay
+/service/pbsdisplay
 *.exe
 *.bmp
 deploy/.env
 config.json.neu
+# Alte Gehäuse-Testversionen bleiben nur lokal
+hardware/enclosure/archiv/

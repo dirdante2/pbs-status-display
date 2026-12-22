@@ -8,7 +8,7 @@ Two parts:
   Draws the pages, handles button, LED, buzzer and alarm acknowledgement.
 
 The menu logic exists twice with identical behaviour: `firmware/ui.py` on the controller and its Go port
-`ui.go` for the virtual display. Both are covered by the same test cases (`firmware/test_ui.py`, `ui_test.go`).
+`service/ui.go` for the virtual display. Both are covered by the same test cases (`firmware/test_ui.py`, `service/ui_test.go`).
 
 ## Operation
 
@@ -141,33 +141,54 @@ Without an answer within 2.5 s the service reconnects. On SIGTERM it sends `"bye
 
 ## Installation
 
-Build (Go ≥ 1.19, no cgo):
+On the PBS as root:
 
 ```sh
-GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o dist/pbsdisplay .
+curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/download/install.sh | sh
 ```
 
-Install on the PBS as root, from a directory containing `install.sh`, `config.json`, `pbsdisplay.service`
-and `dist/pbsdisplay`:
+The installer downloads the latest release, verifies its SHA-256 checksum, installs to `/opt/pbsdisplay`, enables the
+systemd unit and starts it. If exactly one MicroPython controller is plugged in, a new installation uses it, otherwise
+the virtual display. Run the same command again to update; an existing `config.json` is kept.
+
+- No curl: `wget -qO- <same URL> | sh`
+- Web page reachable from the LAN (no login!): append `-s -- --lan` to `sh`. Only for a new installation, later edit `Listen`.
+- Without internet on the host: copy `pbsdisplay-linux-amd64.tar.gz` from the release there, unpack it and run `sh pbsdisplay/install.sh`.
+- Log: `journalctl -u pbsdisplay -f`
+
+Uninstall:
 
 ```sh
-sh install.sh
-ls -l /dev/serial/by-id/
-editor /opt/pbsdisplay/config.json
-systemctl enable --now pbsdisplay
-journalctl -u pbsdisplay -f
+systemctl disable --now pbsdisplay
+rm /etc/systemd/system/pbsdisplay.service
+rm -r /opt/pbsdisplay
 ```
 
-An existing configuration is kept. After updates: `systemctl restart pbsdisplay`.
+### Building it yourself
 
-`deploy/deploy.sh` does all of this from a workstation: runs the tests, builds `X.Y.Z.A`, copies the package
-via SSH and restarts the service. Target host in `deploy/.env` (`HOST=<ssh alias>`, not in Git).
+Go ≥ 1.19, no cgo, Linux workstation:
+
+```sh
+sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.tar.gz
+```
+
+`deploy/deploy.sh` builds `X.Y.Z.A`, copies the package to the host via SSH and installs it. Target host in
+`deploy/.env` (`HOST=<ssh alias>`, not in Git). `deploy/release.sh` publishes the pushed state as a GitHub release.
 
 ## Firmware
+
+For a new board, run the [standalone hardware test](../firmware/hardware-test/README.md) after installing MicroPython. Hold the external button for two seconds to exit the repeating test before copying the production files.
 
 1. Install MicroPython for the RP2040 Zero (hold BOOTSEL while plugging in, copy the `.uf2`).
 2. Stop the service on the host first, the controller uses USB-CDC exclusively.
 3. Copy `ui.py` first, then `main.py`:
+
+```sh
+sh firmware/flash.sh
+```
+
+The script needs [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html) (`pipx install mpremote`).
+On Windows run the same steps by hand:
 
 ```sh
 mpremote fs cp firmware/ui.py :ui.py
@@ -179,10 +200,16 @@ For a first test, leave the buzzer disconnected. Check the SH1122 init sequence 
 module. Pins: SPI0 SCK GP6, MOSI GP7, CS GP5, DC GP4, RST GP3, button GP2 (to GND, internal pull-up),
 buzzer GP1, LED GP0 (PWM), see [wiring](wiring.md).
 
+### Standalone demo on the OLED
+
+For simulated values on the RP2040, copy firmware/demo_data.py and firmware/ui.py to the board. In a separate copy of firmware/main.py set DEMO = True and upload that copy as main.py. Reset the controller. The six demo menus refresh every two seconds. A simulated backup runs for 60 seconds followed by 30 seconds idle. The display sleeps after 60 seconds without a button press.
+
+Demo mode ignores live PBS data and disables the host-loss alarm. Before connecting to a real PBS host, upload the original firmware/main.py with DEMO = False using the steps above and reset. The unused demo_data.py has no effect in normal operation.
+
 ## Tests
 
 ```sh
-go test .
+(cd service && go test .)
 python3 firmware/test_ui.py
 ```
 
