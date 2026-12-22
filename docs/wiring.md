@@ -12,7 +12,7 @@ A free internal **USB 2.0 header** on the mainboard (9-pin, e.g. `USB_3_4` or `U
 direct USB 2.0-header-to-USB-C cable to the RP2040 Zero. Check orientation and the D+/D− lines of the cable.
 
 - No second power source. All GNDs together.
-- The Zero's 3V3 supplies OLED, LED and buzzer (with the TIP120 variant the buzzer runs from 5V). Check the current budget of all three running at once.
+- The Zero's 3V3 supplies OLED and LED, its 5V pin (from USB) supplies the buzzer. Never connect 5V to a GPIO.
 
 ## 2 · OLED and push button
 
@@ -26,32 +26,17 @@ direct USB 2.0-header-to-USB-C cable to the RP2040 Zero. Check orientation and t
 | GP4 | OLED DC / A0 | data / command |
 | GP3 | OLED RES / RST | reset |
 | GP2 | button, other side to GND | normally open, internal pull-up |
-| GP1 | gate stage Q1 | buzzer |
+| 5V | buzzer + | buzzer supply |
+| GP1 | 1 kΩ, then base of Q1 (TIP120) | buzzer |
 | GP0 | gate stage Q2 | button LED (PWM) |
 
 The OLED module must be set to 4-wire SPI (check solder jumpers on your module).
 
-## 3 · Active 3.3 V piezo buzzer
-
-```
-3V3 ─── (+) Buzzer (−) ─────────────── D (3)
-                                        │
-GP1 ──[ 330 Ω ]──┬──────────────────── G (1)   Q1 AO3400A
-                 │                      │       N-MOSFET
-             [ 100 kΩ ]                S (2)
-                 │                      │
-GND ─────────────┴──────────────────────┘
-```
-
-Q1 is SOT-23; on perfboard use a SOT-23 adapter. The 100 kΩ keeps the gate low during reset.
-GP1 high switches the buzzer on.
-
-### Alternative: TIP120 at 5 V
-
-Easier to solder (TO-220, no SMD adapter), for an active buzzer rated for about 3–5 V. It replaces the whole Q1 stage above,
-the firmware stays the same. Diagram in German, [SVG](images/wiring/buzzer-tip120.svg):
+## 3 · Active piezo buzzer with TIP120
 
 ![Active buzzer on a TIP120](images/wiring/buzzer-tip120.png)
+
+[SVG](images/wiring/buzzer-tip120.svg), labels in German.
 
 | From | To |
 |---|---|
@@ -60,9 +45,9 @@ the firmware stays the same. Diagram in German, [SVG](images/wiring/buzzer-tip12
 | GP1 through 1 kΩ | TIP120 pin 1 (base) |
 | Zero GND | TIP120 pin 3 (emitter) |
 
-- Never connect 5 V to a GPIO. GP1 reaches the base only through the 1 kΩ resistor.
+- Use an active buzzer rated for about 3–5 V. It gets less than 5 V, as the TIP120 drops part of it.
+- GP1 reaches the base only through the 1 kΩ resistor. GP1 high switches the buzzer on.
 - The metal tab is connected to the collector: insulate it.
-- The buzzer gets less than 5 V, as the TIP120 drops part of it.
 
 ## 4 · Push button with red LED (4 wires)
 
@@ -92,9 +77,9 @@ LED− goes to Q2's drain only. GP0 high switches the LED on, independent of GP1
 ## 5 · Before power-up
 
 1. Solder and plug only without power.
-2. Check pin labels, polarity, SPI mode and the current of all three loads together.
-3. Check 3V3 against GND for shorts.
+2. Check pin labels, polarity, SPI mode and that 5V only goes to the buzzer.
+3. Check 3V3 and 5V against GND and each other for shorts.
 4. Keep SPI wires short.
 5. Test the Zero alone on USB first, then add the OLED, then LED and buzzer one at a time.
 
-References: mainboard manual (USB header pinout), Waveshare RP2040-Zero pinout, AO3400A datasheet.
+References: mainboard manual (USB header pinout), Waveshare RP2040-Zero pinout, TIP120 and AO3400A datasheets.
