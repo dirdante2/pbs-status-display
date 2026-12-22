@@ -183,8 +183,7 @@ sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.t
 ## Versions
 
 App and firmware have separate versions. The app version (`service/main.go`) belongs to the service, the firmware version
-(`VERSION` in `firmware/main.py`) is reported by the controller itself. Both appear on the web page and on the OLED under
-overview → `VERSION`. Raise the firmware version whenever `main.py` or `ui.py` changes, the setup page compares it with the
+(`VERSION` in `firmware/main.py`) is reported by the controller itself. Both appear on the web page only. Raise the firmware version whenever `main.py` or `ui.py` changes, the setup page compares it with the
 firmware built into the service.
 
 ## Firmware

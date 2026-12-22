@@ -83,7 +83,7 @@ ui.duration = 60000
 if DEMO:
     ui.page = 1
     ui.until = ui.idle
-menus = [["PBS", "Warte auf Host", "Firmware " + VERSION, "", []]]
+menus = [["PBS", "Warte auf Host", "", "", []]]
 
 def report(now):
     s = ui.state(now)

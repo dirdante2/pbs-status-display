@@ -2,7 +2,7 @@
 
 ## 0.3.0 – 2026-12-22
 - neu: Seite `/einrichten`: Gerätetest und Firmware direkt aus der App aufspielen
-- neu: Firmware-Version getrennt von der App-Version, vom Controller gemeldet, im Web und auf dem Display
+- neu: Firmware-Version getrennt von der App-Version, vom Controller gemeldet, im Web sichtbar
 - neu: Statusseite erkennt laufenden Gerätetest und Controller ohne Firmware
 - neu: Firmware 1.0.0
 - neu: Anschlussplan für Summer mit TIP120 an 5 V als Alternative

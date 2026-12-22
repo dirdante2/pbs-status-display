@@ -422,18 +422,3 @@ func panelVersion() string {
 	}
 	return state.Panel.Version
 }
-
-// devicePage: beide Versionen im Untermenü der Übersicht. Die Firmware-Version meldet der Controller selbst.
-func devicePage() Page {
-	mu.Lock()
-	defer mu.Unlock()
-	fw := "Firmware " + dash(panelVersion())
-	if state.Config.Device == virtualDevice {
-		fw = "Firmware virtuell"
-	}
-	hint := ""
-	if v := panelVersion(); v != "" && v != firmware.Version {
-		hint = "Update " + firmware.Version + " im Web"
-	}
-	return pg("VERSION", "App "+state.Version, fw, hint)
-}

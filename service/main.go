@@ -243,7 +243,6 @@ func combine(fast, slow Snapshot) Snapshot {
 	}
 	sort.Strings(s.Alarms)
 	s.Menu = buildMenu(s.f, s.Alarms)
-	s.Menu[1].Sub = append(s.Menu[1].Sub, devicePage())
 	return s
 }
 func main() {
