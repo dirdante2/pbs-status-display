@@ -108,7 +108,7 @@ and if used `smartctl` and `zpool` in its PATH.
 | `/alarme` | all alarm types with trigger, current state and threshold |
 | `/status`, `/display`, `/config` | JSON for the pages above |
 | `/shelly?url=` | channels of a Shelly with name and power, for the settings form (read only) |
-| `POST /key` | virtual button (`down` / `up`), only with `Device: virtuell` |
+| `POST /key` | button on the web page (`down` / `up`), virtual display or controller with firmware 1.1.0 or later |
 
 There is no login. Keep `Listen` on localhost and tunnel if needed:
 
@@ -143,6 +143,9 @@ Controller → host:
 The answer also contains `"version"`, the firmware version. After connecting, the service first sends only `"?"`, which
 the firmware answers with its state. The hardware test never reads USB, so it must not receive full packets; the service
 recognises it by its page messages and only listens. Firmware before 1.0.0 does not answer `"?"` and gets packets after 12 s.
+
+From firmware 1.1.0 the answer also contains `"remote": true` and `"lines"` (text on the OLED, `null` = off). The service
+sends `"short"` or `"long"` for the button on the web page and polls with `"?"` every 0.4 s while the page is open.
 
 Without an answer within 2.5 s the service reconnects. On SIGTERM it sends `"bye"`.
 

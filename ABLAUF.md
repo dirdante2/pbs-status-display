@@ -31,6 +31,10 @@
 2. Dienst entprellt (35 ms), 1 s Halten = lang, Logik wie Firmware
 3. Webseite holt alle 200 ms GET /display (Zeilen, LED, Summer)
 
+## Webseite mit echtem Controller (Firmware ab 1.1.0)
+1. Webseite offen → Dienst fragt alle 0,4 s `"?"` → Antwort mit Zeilen, LED, Summer → GET /display
+2. Knopf im Web → POST /key → Dienst sendet `"short"` oder `"long"` (1 s) → Firmware wie echter Knopf → sofort Antwort
+
 ## Einstellungen
 1. GET /config → aktuelle Werte + Auswahl (Laufwerke, Pools, serielle Geräte)
 2. POST /config → prüfen → atomar in config.json → sofort aktiv

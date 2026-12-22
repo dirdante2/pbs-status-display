@@ -177,6 +177,10 @@ func session(c Config) error {
 	}
 	usbFD.Store(int64(p.(tty)))
 	defer usbFD.Store(-1)
+	key := &remoteKey{}
+	for len(keyDown) > 0 {
+		<-keyDown // Drücke von vor der Verbindung verwerfen
+	}
 	for {
 		start := time.Now()
 		if e := released(c); e != nil {
@@ -193,13 +197,8 @@ func session(c Config) error {
 		if e = writeAll(p, b, 2500*time.Millisecond); e != nil {
 			return e
 		}
-		ok, e := r.next(2500*time.Millisecond-time.Since(start), reply)
-		if e != nil {
+		if e = attend(r, key, start); e != nil {
 			return e
 		}
-		if !ok {
-			return fmt.Errorf("Keine Antwort vom Display")
-		}
-		time.Sleep(2*time.Second - time.Since(start))
 	}
 }

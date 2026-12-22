@@ -4,7 +4,7 @@ from machine import Pin, SPI, WDT, PWM
 from ui import UI, led_level, LOST, GRACE
 
 # Firmware-Version, unabhängig von der App-Version. Bei jeder Änderung an main.py oder ui.py erhöhen.
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 led = PWM(Pin(0))
@@ -88,11 +88,14 @@ menus = [["PBS", "Warte auf Host", "", "", []]]
 def report(now):
     s = ui.state(now)
     s["version"] = VERSION
+    # Webseite: Fernbedienung möglich, gezeigte Zeilen (None = Anzeige aus)
+    s["remote"] = True
+    s["lines"] = ui.lines(now, now, menus, lost)
     print(json.dumps(s))
 
 counts = [0]
 alarms = []
-busy = False
+busy = lost = False
 last = elapsed = 0
 grace = GRACE  # erste Prüfung erst 5 min nach Start
 timeout = 20000
@@ -129,6 +132,11 @@ while True:
                 if data == "bye":
                     # Host fährt geordnet herunter: 5 min Schonfrist statt Alarm
                     grace = now + GRACE
+                    raise ValueError
+                if data in ("short", "long"):
+                    # Knopf auf der Webseite
+                    ui.press(now, counts, data == "long")
+                    report(now)
                     raise ValueError
                 p, a, idle, duration, limit = data[:5]
                 if (valid_menu(p)

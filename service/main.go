@@ -45,7 +45,9 @@ type Panel struct {
 	Display, Buzzer, Blink, Confirm bool
 	Page, Sub                       int
 	Pending                         []string
-	Version                         string // Firmware-Version, meldet der Controller selbst
+	Version                         string   // Firmware-Version, meldet der Controller selbst
+	Remote                          bool     // Firmware versteht den Webknopf (ab 1.1.0)
+	Lines                           []string `json:",omitempty"` // gezeigte Zeilen, leer = Anzeige aus
 }
 type Status struct {
 	Config Config
@@ -186,16 +188,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "POST" && r.URL.Path == "/key" {
 		mu.Lock()
-		v := state.Config.Device == virtualDevice
+		v := state.Config.Device == virtualDevice || remoteReady()
 		mu.Unlock()
 		b := make([]byte, 8)
 		n, _ := io.ReadFull(io.LimitReader(r.Body, 8), b)
 		switch {
 		case !v:
-			http.Error(w, "Kein virtuelles Display", 409)
+			http.Error(w, "Controller nicht verbunden oder Firmware älter als 1.1.0", 409)
 		case string(b[:n]) == "down" || string(b[:n]) == "up":
 			select {
-			case keyDown <- string(b[:n]) == "down":
+			case keyDown <- KeyEvent{string(b[:n]) == "down", time.Now()}:
 			default:
 			}
 			w.WriteHeader(204)
@@ -223,6 +225,9 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	case "/display":
 		mu.Lock()
 		v := screen
+		if state.Config.Device != virtualDevice {
+			v = deviceScreen()
+		}
 		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(v)

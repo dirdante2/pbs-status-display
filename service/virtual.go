@@ -27,7 +27,7 @@ type Screen struct {
 }
 
 var screen Screen
-var keyDown = make(chan bool, 16)
+var keyDown = make(chan KeyEvent, 16)
 
 func virtual() {
 	start := time.Now()
@@ -87,8 +87,8 @@ func virtual() {
 		for {
 			select {
 			case v := <-keyDown:
-				if v != raw {
-					raw = v
+				if v.Down != raw {
+					raw = v.Down
 					changed = now
 				}
 			default:
