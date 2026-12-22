@@ -15,6 +15,7 @@
   "PoolFullPercent": 90,
   "RAMPercent": 95,
   "Shelly": "",
+  "ShellyChannel": 0,
   "RAMTempC": 70,
   "NICTempC": 80
 }

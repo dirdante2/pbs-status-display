@@ -23,6 +23,7 @@ var html []byte
 type Config struct {
 	Device, Listen, Interface                                                                string
 	Shelly                                                                                   string // Basis-URL einer Shelly-Steckdose (Gen2/3) für die Gesamtleistung, leer = aus
+	ShellyChannel                                                                            int    // Kanal der Steckdose, zählt ab 0 (Steckdosenleiste: 0–3)
 	Disks, Pools                                                                             []string
 	Ignored                                                                                  []string // im Web abgewählte Laufwerke: nicht automatisch wieder aufnehmen
 	NICs, IgnoredNICs                                                                        []string // überwachte Netzwerkkarten (automatisch aufgenommen) und im Web abgewählte
@@ -173,6 +174,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if r.URL.Path == "/config" {
 		serveConfig(w, r)
+		return
+	}
+	if r.URL.Path == "/shelly" {
+		serveShelly(w, r)
 		return
 	}
 	if r.URL.Path == "/controller" {

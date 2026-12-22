@@ -124,6 +124,8 @@ func TestCheckConfig(t *testing.T) {
 		func(c *Config) { c.Pools = []string{"a b"} },
 		func(c *Config) { c.Disks = []string{"/tmp/x"} },
 		func(c *Config) { c.IdleSeconds = 0 },
+		func(c *Config) { c.ShellyChannel = -1 },
+		func(c *Config) { c.ShellyChannel = 16 },
 	} {
 		c := old
 		mod(&c)

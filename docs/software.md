@@ -49,7 +49,7 @@ USB header that stays powered, or accept that the alarm only covers a running ma
 Every 2 s (once a minute when nobody looks, see power saving):
 
 - `/proc` (CPU, RAM, uptime), hwmon (CPU, RAM-module and NIC temperatures), RAPL (CPU package power), network counters
-- optional total power from a Shelly Gen2/Gen3 plug (local RPC `Switch.GetStatus`, every 5 s)
+- optional total power from a Shelly plug or power strip, Gen2 or later (local RPC `Switch.GetStatus`, every 5 s)
 
 About once a minute:
 
@@ -83,6 +83,7 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `Listen` | `127.0.0.1:8787` | web address; file only |
 | `Interface` | empty | network interface for the overview; empty = default IPv4 route |
 | `Shelly` | empty | base URL of a Shelly plug, e.g. `http://192.0.2.20`; empty = off |
+| `ShellyChannel` | `0` | channel of the Shelly, counted from 0 (power strip: 0 to 3) |
 | `Pools` | `[]` | expected ZFS pools; missing ones raise an alarm |
 | `Disks` | auto | expected disks, `/dev/disk/by-id/…`; new internal disks (`ata-`, `nvme-`, `scsi-`) are added automatically |
 | `Ignored` | `[]` | disks deselected on the web page; never re-added |
@@ -106,6 +107,7 @@ and if used `smartctl` and `zpool` in its PATH.
 | `/einrichten` | set up the controller: hardware test, firmware, versions |
 | `/alarme` | all alarm types with trigger, current state and threshold |
 | `/status`, `/display`, `/config` | JSON for the pages above |
+| `/shelly?url=` | channels of a Shelly with name and power, for the settings form (read only) |
 | `POST /key` | virtual button (`down` / `up`), only with `Device: virtuell` |
 
 There is no login. Keep `Listen` on localhost and tunnel if needed:

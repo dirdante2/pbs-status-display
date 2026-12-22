@@ -8,7 +8,7 @@
 <script>
 const el=s=>document.querySelector(s), put=(s,v)=>el(s).textContent=v
 function add(parent,tag,text){const item=document.createElement(tag);item.textContent=text;parent.append(item);return item}
-const labels={Device:'USB-Gerät',Listen:'Webadresse',Interface:'Netzwerk',Disks:'SMART-Laufwerke',Pools:'Erwartete ZFS-Pools',CPUAlarmC:'CPU-Grenze (°C)',DiskAlarmC:'Laufwerksgrenze (°C)',FullPercent:'Belegung (%)',IdleSeconds:'Anzeige (s)',AlarmSeconds:'Alarmdauer (s)',OfflineSeconds:'USB-Ausfall (s)',TaskHours:'Task-Zeitraum (h)',Ignored:'Abgewählte Laufwerke',RootFullPercent:'Systemplatte voll (%)',PoolFullPercent:'ZFS-Pool voll (%)',RAMPercent:'RAM voll (%)',RAMTempC:'RAM-Temperatur (°C)',NICTempC:'Netzwerkkarte (°C)',Shelly:'Shelly-Steckdose',NICs:'Überwachte Netzwerkkarten',IgnoredNICs:'Abgewählte Netzwerkkarten'}
+const labels={Device:'USB-Gerät',Listen:'Webadresse',Interface:'Netzwerk',Disks:'SMART-Laufwerke',Pools:'Erwartete ZFS-Pools',CPUAlarmC:'CPU-Grenze (°C)',DiskAlarmC:'Laufwerksgrenze (°C)',FullPercent:'Belegung (%)',IdleSeconds:'Anzeige (s)',AlarmSeconds:'Alarmdauer (s)',OfflineSeconds:'USB-Ausfall (s)',TaskHours:'Task-Zeitraum (h)',Ignored:'Abgewählte Laufwerke',RootFullPercent:'Systemplatte voll (%)',PoolFullPercent:'ZFS-Pool voll (%)',RAMPercent:'RAM voll (%)',RAMTempC:'RAM-Temperatur (°C)',NICTempC:'Netzwerkkarte (°C)',Shelly:'Shelly-Steckdose',ShellyChannel:'Shelly-Kanal',NICs:'Überwachte Netzwerkkarten',IgnoredNICs:'Abgewählte Netzwerkkarten'}
 async function refresh(){
 try{
 const s=await (await fetch('/status',{signal:AbortSignal.timeout(4500)})).json()

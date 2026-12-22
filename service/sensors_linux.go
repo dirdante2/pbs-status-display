@@ -3,11 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 )
@@ -48,12 +46,11 @@ var shelly = struct {
 }{}
 
 func shellyLoop() {
-	cl := http.Client{Timeout: 3 * time.Second}
 	for {
-		u := cfg().Shelly
+		c := cfg()
 		v := ShellyValue{}
-		if u != "" {
-			if r, e := cl.Get(strings.TrimRight(u, "/") + "/rpc/Switch.GetStatus?id=0"); e == nil {
+		if c.Shelly != "" {
+			if r, e := shellyClient.Get(shellyURL(c.Shelly, c.ShellyChannel)); e == nil {
 				var d struct {
 					Apower, Voltage *float64
 					Aenergy         struct{ Total float64 }

@@ -41,6 +41,9 @@ func checkConfig(c, old Config) error {
 	if c.Shelly != "" && !reURL.MatchString(c.Shelly) {
 		return fmt.Errorf("Shelly: http://IP-oder-Name, ohne Pfad")
 	}
+	if c.ShellyChannel < 0 || c.ShellyChannel > 15 {
+		return fmt.Errorf("Shelly-Kanal: 0 bis 15")
+	}
 	if !reIface.MatchString(c.Interface) {
 		return fmt.Errorf("Netzwerkschnittstelle ungültig")
 	}

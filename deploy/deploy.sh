@@ -4,7 +4,9 @@
 # A zählt je Deploy hoch (dist/build-nummer, nicht in Git); X.Y.Z steht in service/main.go.
 set -eu
 cd "$(dirname "$0")/.."
+ZIEL=${HOST:-}
 test -f deploy/.env && . ./deploy/.env
+HOST=${ZIEL:-${HOST:-}}
 HOST=${HOST:?HOST fehlt: in deploy/.env setzen (HOST=ssh-alias)}
 BASE=$(sed -n 's/^var version = "\(.*\)"$/\1/p' service/main.go)
 N=$(( $(cat dist/build-nummer 2>/dev/null || echo 0) + 1 ))

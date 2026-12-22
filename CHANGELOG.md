@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+- neu: Shelly-Kanal wählbar, Auswahl zeigt alle Kanäle mit Namen und Leistung
+- behoben: `HOST=… deploy/deploy.sh` hat jetzt Vorrang vor `deploy/.env`
+
 ## 0.3.0 – 2026-12-22
 - neu: Seite `/einrichten`: Gerätetest und Firmware direkt aus der App aufspielen
 - neu: Firmware-Version getrennt von der App-Version, vom Controller gemeldet, im Web sichtbar
