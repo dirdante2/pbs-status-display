@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 - neu: Knopf und Anzeige auf der Webseite auch mit echtem Controller (Firmware 1.1.0)
+- behoben: kurze Klicks gingen beim virtuellen Display bei dunkler Anzeige verloren
 - geändert: behobene, noch nicht quittierte Alarme sind als behoben gekennzeichnet
 - neu: Shelly-Kanal wählbar, Auswahl zeigt alle Kanäle mit Namen und Leistung
 - behoben: `HOST=… deploy/deploy.sh` hat jetzt Vorrang vor `deploy/.env`

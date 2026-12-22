@@ -28,7 +28,7 @@
 
 ## Virtuelles Display
 1. Webseite sendet Knopf down/up an POST /key
-2. Dienst entprellt (35 ms), 1 s Halten = lang, Logik wie Firmware
+2. Dienst misst Druckdauer ab Eingang, 1 s Halten = lang, Logik wie Firmware
 3. Webseite holt alle 200 ms GET /display (Zeilen, LED, Summer)
 
 ## Webseite mit echtem Controller (Firmware ab 1.1.0)

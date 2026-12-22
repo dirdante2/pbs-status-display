@@ -38,10 +38,7 @@ func virtual() {
 	busy := false
 	timeout := int64(20000)
 	last, nextPacket := int64(0), int64(0)
-	raw, stable := false, false // true = gedrückt
-	changed := int64(0)
-	down := int64(0)
-	longDone := false
+	key := &remoteKey{}
 	mu.Lock()
 	state.USB = "Virtuelles Display"
 	mu.Unlock()
@@ -83,18 +80,6 @@ func virtual() {
 				}
 			}
 		}
-	drain:
-		for {
-			select {
-			case v := <-keyDown:
-				if v.Down != raw {
-					raw = v.Down
-					changed = now
-				}
-			default:
-				break drain
-			}
-		}
 		lost := now >= graceMs && now-last >= timeout
 		all := alarms
 		if lost {
@@ -102,25 +87,21 @@ func virtual() {
 		}
 		ui.update(now, all)
 		ui.hold(now, lost)
-		if raw != stable && now-changed >= 35 {
-			stable = raw
-			if stable {
-				down = now
-				longDone = false
-			} else if !longDone {
-				ui.press(now, counts(menus), false)
+		// alle wartenden Ereignisse abarbeiten; Dauer nach Eingangszeit, daher geht kein kurzer Klick verloren
+		for len(keyDown) > 0 {
+			if cmd := key.edge(<-keyDown); cmd != "" {
+				ui.press(now, counts(menus), cmd == "long")
 			}
 		}
-		if stable && !longDone && now-down >= longPressMs {
+		if key.tick(time.Now()) != "" {
 			ui.press(now, counts(menus), true)
-			longDone = true
 		}
-		v := Screen{Lines: ui.lines(now, now, menus, lost), LED: len(ui.Pending) > 0, Pulse: len(ui.Pending) == 0 && busy && !lost, Level: ledLevel(now, len(ui.Pending) > 0, busy && !lost), Buzzer: now < ui.Sound, Pressed: stable, Lost: lost, Alarm: len(ui.Pending) > 0, Page: ui.Page, Sub: ui.Sub}
+		v := Screen{Lines: ui.lines(now, now, menus, lost), LED: len(ui.Pending) > 0, Pulse: len(ui.Pending) == 0 && busy && !lost, Level: ledLevel(now, len(ui.Pending) > 0, busy && !lost), Buzzer: now < ui.Sound, Pressed: key.down, Lost: lost, Alarm: len(ui.Pending) > 0, Page: ui.Page, Sub: ui.Sub}
 		mu.Lock()
 		screen = v
 		mu.Unlock()
 		// Display aus und Knopf frei: seltener aufwachen (Systemlast)
-		if v.Lines == nil && !raw && !stable {
+		if v.Lines == nil && !key.down {
 			time.Sleep(100 * time.Millisecond)
 		} else {
 			time.Sleep(10 * time.Millisecond)
