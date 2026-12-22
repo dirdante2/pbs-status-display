@@ -44,6 +44,7 @@ type Panel struct {
 	Display, Buzzer, Blink, Confirm bool
 	Page, Sub                       int
 	Pending                         []string
+	Version                         string // Firmware-Version, meldet der Controller selbst
 }
 type Status struct {
 	Config Config
@@ -54,8 +55,9 @@ type Status struct {
 	Version   string
 }
 
-// version wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
-var version = "0.2.0"
+// version ist die App-Version (Dienst); die Firmware zählt eigenständig in firmware/main.py.
+// Sie wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
+var version = "0.3.0"
 var mu sync.Mutex
 
 // cfg liefert die aktuelle Konfiguration (im Web änderbar).
@@ -173,6 +175,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		serveConfig(w, r)
 		return
 	}
+	if r.URL.Path == "/controller" {
+		serveSetup(w, r)
+		return
+	}
 	if r.Method == "POST" && r.URL.Path == "/key" {
 		mu.Lock()
 		v := state.Config.Device == virtualDevice
@@ -201,6 +207,9 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	case "/einstellungen":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(editHTML)
+	case "/einrichten":
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write(setupHTML)
 	case "/alarme":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(alarmsHTML)
@@ -234,6 +243,7 @@ func combine(fast, slow Snapshot) Snapshot {
 	}
 	sort.Strings(s.Alarms)
 	s.Menu = buildMenu(s.f, s.Alarms)
+	s.Menu[1].Sub = append(s.Menu[1].Sub, devicePage())
 	return s
 }
 func main() {

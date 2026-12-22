@@ -5,9 +5,10 @@ cd "$(dirname "$0")/.."
 V=${1:?Version fehlt}
 O=$PWD/dist/pbsdisplay
 mkdir -p dist
-(cd service && go vet . && go test .)
+go vet ./...
+go test ./...
 (cd firmware && PYTHONDONTWRITEBYTECODE=1 python3 test_ui.py)
-(cd service && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o "$O" .)
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o "$O" ./service
 T=$(mktemp -d)
 trap 'rm -rf "${T:?}"' EXIT
 mkdir "$T/pbsdisplay"

@@ -68,7 +68,8 @@ curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/downl
 That is all: it installs the ready-made binary, starts the service and prints the address of the web page. No hardware
 is needed, without a controller the virtual display is used. Run the same command again to update.
 
-**Build the device:** follow the [build guide](docs/build.md). Print files and firmware are attached to the
+**Build the device:** follow the [build guide](docs/build.md). Hardware test and firmware are installed from the web page
+`/einrichten`. Print files and firmware are attached to the
 [latest release](https://github.com/dirdante2/pbs-status-display/releases/latest).
 
 **Just look at it** with made-up data (any OS with Go ≥ 1.19), then open http://127.0.0.1:8787:

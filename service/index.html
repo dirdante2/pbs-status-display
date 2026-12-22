@@ -4,7 +4,7 @@
 <div class="front"><canvas id="oled" width="256" height="64"></canvas><div class="ctl"><div><div class="led" id="led"></div><small id="ledtxt">LED</small></div><button id="key">Knopf</button><div class="buzz" id="buzz">Summer aus</div><label><input type="checkbox" id="sound"> Ton im Browser</label></div></div>
 <p>Kurz drücken: Startseite / weiterblättern, im Alarm 1× anzeigen, 2× quittieren. 1 s halten: Untermenü öffnen, erneut 1 s halten: zurück. Display geht nach 1 min aus. Leertaste wirkt wie der Knopf.</p>
 <p id="time"></p><div id="alarm"></div><p><a href="/alarme" style="color:#69dfc8">Alle Alarmarten ansehen</a></p><div id="notes"></div><h2>Bildschirmseiten</h2><p>Spalten = Hauptmenü, eingerückte Karten = Untermenü (1 s halten). Gelb umrandet: aktuell angezeigt.</p><section></section>
-<h2>Controller</h2><div id="panel"></div><p id="ver"></p><h2>Einstellungen <a href="/einstellungen" style="color:#69dfc8;font-size:14px;margin-left:10px">✎ Bearbeiten</a><a href="/alarme" style="color:#69dfc8;font-size:14px;margin-left:14px">⚑ Alarme und Schwellen</a></h2><dl></dl>
+<h2>Controller</h2><div id="panel"></div><p id="ver"></p><p><a href="/einrichten" style="color:#69dfc8">⚙ Controller einrichten: Gerätetest und Firmware</a></p><h2>Einstellungen <a href="/einstellungen" style="color:#69dfc8;font-size:14px;margin-left:10px">✎ Bearbeiten</a><a href="/alarme" style="color:#69dfc8;font-size:14px;margin-left:14px">⚑ Alarme und Schwellen</a></h2><dl></dl>
 <script>
 const el=s=>document.querySelector(s), put=(s,v)=>el(s).textContent=v
 function add(parent,tag,text){const item=document.createElement(tag);item.textContent=text;parent.append(item);return item}
@@ -14,7 +14,7 @@ try{
 const s=await (await fetch('/status',{signal:AbortSignal.timeout(4500)})).json()
 put('#link',s.USB);put('#time','Messung · '+new Date(s.Updated).toLocaleString('de-DE'))
 put('#alarm',[...(s.Alarms||[]).map(x=>'Aktiv · '+x),...(s.Panel?.Pending||[]).map(x=>'Unquittiert · '+x)].join('\n'))
-put('#ver','Version '+(s.Version||'–'));key.disabled=s.Config.Device!='virtuell';put('#notes',(s.Notes||[]).join('  ·  '))
+put('#ver','App-Version '+(s.Version||'–')+'   ·   Firmware-Version '+(s.Config.Device=='virtuell'?'virtuell':s.Panel?.Version||'unbekannt'));key.disabled=s.Config.Device!='virtuell';put('#notes',(s.Notes||[]).join('  ·  '))
 el('section').replaceChildren();setTimeout(mark)
 for(const [i,m] of (s.Menu||[]).entries()){const col=add(el('section'),'div','');col.className='col'
 const a=add(col,'article','');a.dataset.p=i;a.dataset.s=-1;add(a,'h3',String(i+1).padStart(2,'0')+'   '+m.Title+(m.Sub?.length?'  ›':''));if(i==0)a.classList.add(m.Lines[0]=='OK'?'ok':'bad');if(i==0&&m.Lines[0]=='OK')add(a,'p','OK').className='big';else m.Lines.filter(v=>v).forEach(v=>add(a,'div',v))

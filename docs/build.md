@@ -5,7 +5,7 @@ From parts to a running device. Downloads are attached to the
 
 ## 1 · Get the parts
 
-Order everything in the [bill of materials](bom.md). You also need a soldering iron, a 3D printer and a PC with Python 3.
+Order everything in the [bill of materials](bom.md). You also need a soldering iron, a 3D printer and a PC.
 
 ## 2 · Print the enclosure
 
@@ -25,36 +25,38 @@ Follow the [wiring diagram](wiring.md), then its checks before power-up. Do not 
 
 1. Hold BOOT on the RP2040 Zero while plugging it into the PC. A USB drive appears.
 2. Copy the `.uf2` from [micropython.org](https://micropython.org/download/RPI_PICO/) onto it. The board restarts.
-3. Install the copy tool: `pipx install mpremote` (Windows: `py -m pip install mpremote`).
 
-## 5 · Test the hardware
+## 5 · Install the service
 
-Unpack `firmware.zip`. On Windows double-click `hardware-test/Geraetetest.cmd`, elsewhere run
-`python3 hardware-test/start.py` with mpremote installed in that Python environment.
-
-Eight pages check the OLED, button, LED and buzzer. Hold the button for two seconds to finish.
-Checklist (German): [hardware test](../firmware/hardware-test/README.md).
-
-## 6 · Install the firmware
-
-In the unpacked `firmware` folder:
-
-```sh
-mpremote fs cp ui.py :ui.py
-mpremote fs cp main.py :main.py
-mpremote reset
-```
-
-The display shows `Warte auf Host` after a button press. On Linux and macOS `sh flash.sh` does the same.
-
-## 7 · Install in the server
-
-1. Close the lid, mount the device and plug the cable into the internal USB 2.0 header (server powered off).
-2. Start the server and run as root:
+Plug the device into the server's USB (any port for now) and run there as root:
 
 ```sh
 curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/download/install.sh | sh
 ```
 
-The installer finds the controller by itself. If the service was already installed, select the controller on the web page
-under `/einstellungen` instead. More: [software](software.md).
+Open the printed web address with `/einrichten` appended.
+
+![Setup page: connect, test, install firmware](images/web/setup.png)
+
+## 6 · Test the hardware
+
+Click **Gerätetest aufspielen**. The page reports when the test runs on the device. Eight pages check the OLED, button,
+LED and buzzer, the expected result of each page is listed under **Was ist zu sehen?**. A short press goes to the next page.
+
+If something is wrong, unplug the device, fix the wiring and plug it in again. The test starts by itself.
+
+## 7 · Install the firmware
+
+Click **Firmware installieren**. It replaces the test, no button press needed. The service then uses the controller as its
+display and shows the firmware version reported by the device.
+
+## 8 · Mount it
+
+Shut the server down, close the lid, mount the device and connect it to the internal USB 2.0 header. After an update of the
+service the setup page shows whether a newer firmware is available. More: [software](software.md).
+
+## Without the web page
+
+From a PC with [mpremote](https://docs.micropython.org/en/latest/reference/mpremote.html) and the unpacked `firmware.zip`:
+`python3 hardware-test/start.py` installs the test ([checklist, German](../firmware/hardware-test/README.md)), `sh flash.sh`
+the firmware.

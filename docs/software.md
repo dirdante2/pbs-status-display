@@ -103,6 +103,7 @@ and if used `smartctl` and `zpool` in its PATH.
 |---|---|
 | `/` | virtual display with button, LED and buzzer; all screen pages; current settings |
 | `/einstellungen` | settings form: device, timeouts, interface, Shelly, pools, NICs, disks |
+| `/einrichten` | set up the controller: hardware test, firmware, versions |
 | `/alarme` | all alarm types with trigger, current state and threshold |
 | `/status`, `/display`, `/config` | JSON for the pages above |
 | `POST /key` | virtual button (`down` / `up`), only with `Device: virtuell` |
@@ -136,6 +137,10 @@ Controller → host:
 ```json
 {"display": true, "buzzer": false, "blink": true, "confirm": false, "page": 0, "sub": -1, "pending": ["Backup vm/101 14.12 00:37:36"]}
 ```
+
+The answer also contains `"version"`, the firmware version. After connecting, the service first sends only `"?"`, which
+the firmware answers with its state. The hardware test never reads USB, so it must not receive full packets; the service
+recognises it by its page messages and only listens. Firmware before 1.0.0 does not answer `"?"` and gets packets after 12 s.
 
 Without an answer within 2.5 s the service reconnects. On SIGTERM it sends `"bye"`.
 
@@ -175,7 +180,20 @@ sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.t
 `deploy/deploy.sh` builds `X.Y.Z.A`, copies the package to the host via SSH and installs it. Target host in
 `deploy/.env` (`HOST=<ssh alias>`, not in Git). `deploy/release.sh` publishes the pushed state as a GitHub release.
 
+## Versions
+
+App and firmware have separate versions. The app version (`service/main.go`) belongs to the service, the firmware version
+(`VERSION` in `firmware/main.py`) is reported by the controller itself. Both appear on the web page and on the OLED under
+overview → `VERSION`. Raise the firmware version whenever `main.py` or `ui.py` changes, the setup page compares it with the
+firmware built into the service.
+
 ## Firmware
+
+The easy way is the web page `/einrichten`: it installs the hardware test or the firmware on a controller that already runs
+MicroPython. The files are built into the service. It stops the running program over USB, transfers the files, checks their
+SHA-256 on the board, restarts it and waits for the new program to answer. An unknown `main.py` is never overwritten.
+
+By hand from a PC:
 
 For a new board, run the [standalone hardware test](../firmware/hardware-test/README.md) after installing MicroPython. Hold the external button for two seconds to exit the repeating test before copying the production files.
 
@@ -209,7 +227,7 @@ Demo mode ignores live PBS data and disables the host-loss alarm. Before connect
 ## Tests
 
 ```sh
-(cd service && go test .)
+go test ./...
 python3 firmware/test_ui.py
 ```
 

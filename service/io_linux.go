@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -36,7 +37,16 @@ func link() {
 			virtual()
 			continue
 		}
+		if flashing() {
+			mu.Lock()
+			state.USB, state.Panel = "Controller wird eingerichtet", nil
+			mu.Unlock()
+			time.Sleep(500 * time.Millisecond)
+			continue
+		}
+		portMu.Lock()
 		err := session(c)
+		portMu.Unlock()
 		mu.Lock()
 		state.USB = err.Error()
 		state.Panel = nil
@@ -44,70 +54,150 @@ func link() {
 		time.Sleep(3 * time.Second)
 	}
 }
-func session(c Config) error {
-	fd, err := syscall.Open(c.Device, syscall.O_RDWR|syscall.O_NOCTTY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+
+// tty ist der serielle Anschluss, nicht blockierend: Read liefert ohne Daten 0, nil.
+type tty int
+
+func (t tty) Read(b []byte) (int, error)  { return ttyResult(syscall.Read(int(t), b)) }
+func (t tty) Write(b []byte) (int, error) { return ttyResult(syscall.Write(int(t), b)) }
+func (t tty) Close() error                { return syscall.Close(int(t)) }
+
+func ttyResult(n int, e error) (int, error) {
+	if e == syscall.EAGAIN || e == syscall.EINTR {
+		return 0, nil
+	}
+	if n < 0 {
+		n = 0
+	}
+	return n, e
+}
+
+func openPort(dev string) (port, error) {
+	fd, err := syscall.Open(dev, syscall.O_RDWR|syscall.O_NOCTTY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return fmt.Errorf("%s: %w", c.Device, err)
+		return nil, fmt.Errorf("%s: %w", dev, err)
 	}
-	defer syscall.Close(fd)
-	usbFD.Store(int64(fd))
+	if _, err = run("stty", "-F", dev, "raw", "-echo", "115200"); err != nil {
+		syscall.Close(fd)
+		return nil, fmt.Errorf("stty: %w", err)
+	}
+	return tty(fd), nil
+}
+
+func setUSB(s string) {
+	mu.Lock()
+	state.USB = s
+	mu.Unlock()
+}
+
+func reply(line string) bool {
+	var v Panel
+	if json.Unmarshal([]byte(line), &v) != nil || v.Pending == nil {
+		return false
+	}
+	notePanel(v)
+	mu.Lock()
+	state.Panel, state.LastReply, state.USB = &v, time.Now(), "Verbunden"
+	mu.Unlock()
+	return true
+}
+
+// released: Die Anzeige muss den Anschluss abgeben.
+func released(c Config) error {
+	if flashing() {
+		return fmt.Errorf("Controller wird eingerichtet")
+	}
+	if cfg().Device != c.Device {
+		return fmt.Errorf("Gerät geändert")
+	}
+	return nil
+}
+
+// hello erkennt das Programm auf dem Controller mit einer winzigen Anfrage. Der Gerätetest liest USB nicht:
+// Volle Pakete würden seinen Puffer verstopfen, dann käme auch die Unterbrechung zum Aufspielen nicht mehr durch.
+func hello(r *lineReader, c Config) error {
+	if e := writeAll(r.p, askVersion, time.Second); e != nil {
+		return e
+	}
+	test, blank := "", false
+	seen := func(l string) bool {
+		if m := reTestLine.FindStringSubmatch(l); m != nil {
+			test = m[1] + "/8 " + m[2]
+			return true
+		}
+		blank = blank || strings.Contains(l, ">>>") || l == "'?'"
+		return blank || reply(l)
+	}
+	setUSB("Suche Controller-Programm")
+	end := time.Now().Add(testSilence)
+	for time.Now().Before(end) {
+		if e := released(c); e != nil {
+			return e
+		}
+		ok, e := r.next(time.Second, seen)
+		if e != nil {
+			return e
+		}
+		if ok {
+			break
+		}
+	}
+	if blank {
+		return fmt.Errorf("Controller ohne Firmware – unter „Controller einrichten“ aufspielen")
+	}
+	// Gerätetest: nur mitlesen, nie senden
+	last := time.Now()
+	for test != "" {
+		setUSB("Gerätetest läuft · Seite " + test)
+		if e := released(c); e != nil {
+			return e
+		}
+		ok, e := r.next(time.Second, seen)
+		if e != nil {
+			return e
+		}
+		if ok {
+			last = time.Now()
+		} else if time.Since(last) > testSilence {
+			return fmt.Errorf("Gerätetest beendet")
+		}
+	}
+	return nil // Antwort erhalten oder Firmware vor 1.0.0, die "?" nicht kennt
+}
+
+func session(c Config) error {
+	p, err := openPort(c.Device)
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+	r := &lineReader{p: p}
+	if err = hello(r, c); err != nil {
+		return err
+	}
+	usbFD.Store(int64(p.(tty)))
 	defer usbFD.Store(-1)
-	if _, err = run("stty", "-F", c.Device, "raw", "-echo", "115200"); err != nil {
-		return fmt.Errorf("stty: %w", err)
-	}
 	for {
 		start := time.Now()
+		if e := released(c); e != nil {
+			return e
+		}
 		mu.Lock()
 		s := state.Snapshot
 		mu.Unlock()
-		if cfg().Device != c.Device {
-			return fmt.Errorf("Gerät geändert")
-		}
 		c = cfg()
 		b, e := wire(s, c)
 		if e != nil {
 			return e
 		}
-		var line []byte
-		var buf [1024]byte
-		ok := false
-		for time.Since(start) < 2500*time.Millisecond {
-			if len(b) > 0 {
-				n, e := syscall.Write(fd, b)
-				if e != nil && e != syscall.EAGAIN {
-					return e
-				}
-				if n > 0 {
-					b = b[n:]
-				}
-			}
-			n, e := syscall.Read(fd, buf[:])
-			if e != nil && e != syscall.EAGAIN {
-				return e
-			}
-			for i := 0; i < n; i++ {
-				if buf[i] == '\n' {
-					var p Panel
-					if json.Unmarshal(line, &p) == nil && p.Pending != nil {
-						notePanel(p)
-						mu.Lock()
-						state.Panel = &p
-						state.LastReply = time.Now()
-						state.USB = "Verbunden"
-						mu.Unlock()
-						ok = true
-					}
-					line = nil
-				} else if len(line) < 16384 {
-					line = append(line, buf[i])
-				}
-			}
-			if ok && len(b) == 0 {
-				break
-			}
-			time.Sleep(25 * time.Millisecond)
+		if e = writeAll(p, b, 2500*time.Millisecond); e != nil {
+			return e
 		}
-		if !ok || len(b) > 0 {
+		ok, e := r.next(2500*time.Millisecond-time.Since(start), reply)
+		if e != nil {
+			return e
+		}
+		if !ok {
 			return fmt.Errorf("Keine Antwort vom Display")
 		}
 		time.Sleep(2*time.Second - time.Since(start))

@@ -36,6 +36,19 @@
 2. POST /config → prüfen → atomar in config.json → sofort aktiv
 3. Gerätewechsel → Verbindung (virtuell/USB) baut neu auf
 
+## Controller einrichten (/einrichten)
+1. POST /controller {Device, Action: test|firmware} → Anzeige gibt USB-Anschluss frei
+2. Strg-C → Raw-REPL → Watchdog füttern, Summer/LED aus, Board und vorhandenes main.py prüfen (fremdes → Abbruch)
+3. Dateien als .tmp übertragen → SHA256 und Syntax auf dem Board prüfen → umbenennen
+4. Neustart → warten, bis Test bzw. Firmware mit passender Version antwortet
+5. Controller als `Device` speichern → Anzeige verbindet sich
+
+## Verbindungsaufbau USB
+1. `"?"` senden → Firmware antwortet mit Zustand + Version → normaler Betrieb
+2. Seitenmeldung des Gerätetests → nur mitlesen, nichts senden
+3. MicroPython-Prompt → „Controller ohne Firmware“
+4. 12 s nichts → alte Firmware vor 1.0.0 → normale Pakete
+
 ## Deploy
 1. `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket
 2. Paket per scp an `HOST` (aus `deploy/.env`) → `install.sh`

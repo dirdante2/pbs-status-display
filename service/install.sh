@@ -77,5 +77,6 @@ main() {
             echo "From your PC: ssh -N -L 8787:$listen root@$host, then open http://127.0.0.1:8787" ;;
         *) echo "Web page: http://$host:${listen##*:}" ;;
     esac
+    echo "New device? Test the hardware and install the firmware on the web page under /einrichten"
 }
 main "$@"

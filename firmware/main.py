@@ -3,6 +3,9 @@ import sys, time, select, json, framebuf
 from machine import Pin, SPI, WDT, PWM
 from ui import UI, led_level, LOST, GRACE
 
+# Firmware-Version, unabhängig von der App-Version. Bei jeder Änderung an main.py oder ui.py erhöhen.
+VERSION = "1.0.0"
+
 
 led = PWM(Pin(0))
 led.freq(1000)
@@ -80,7 +83,13 @@ ui.duration = 60000
 if DEMO:
     ui.page = 1
     ui.until = ui.idle
-menus = [["PBS", "Warte auf Host", "", "", []]]
+menus = [["PBS", "Warte auf Host", "Firmware " + VERSION, "", []]]
+
+def report(now):
+    s = ui.state(now)
+    s["version"] = VERSION
+    print(json.dumps(s))
+
 counts = [0]
 alarms = []
 busy = False
@@ -109,6 +118,10 @@ while True:
         if c == '\n':
             try:
                 data = json.loads(packet.decode())
+                if data == "?":
+                    # Abfrage der Version, z. B. direkt nach dem Verbinden
+                    report(now)
+                    raise ValueError
                 if DEMO:
                     if data == "demo":
                         print(json.dumps([ui.state(now), menus[1][:4], busy]))
@@ -128,7 +141,7 @@ while True:
                     last = now
                     ui.fit(counts)
                     ui.update(now, alarms)
-                    print(json.dumps(ui.state(now)))
+                    report(now)
             except (ValueError, TypeError, KeyError):
                 pass
             packet = bytearray()
