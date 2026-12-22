@@ -32,13 +32,14 @@ def snapshot(ms):
     return [
         menu("ALARME", "OK"),
         menu("UEBERSICHT", "CPU %d%%  %dC" % (cpu, temp),
-             "RAM %d%%  35C  ARC 11.6 GiB" % ram,
+             "RAM %d%% von 31G  35C  ARC 11.6G" % ram,
              "Server %dW  CPU %dW" % (watts, power), [
                  page("CPU", "Last %d%%" % cpu, "Temperatur %dC" % temp,
                       "Paket-Leistung %dW" % power),
                  page("STROM", "Server %d W (Shelly)" % watts,
                       "Energie 81.2 kWh  231 V", "CPU-Paket %dW" % power),
-                 page("ARBEITSSPEICHER", "RAM ca. %d%%  35C" % ram, "ZFS-ARC 11.6 GiB"),
+                 page("ARBEITSSPEICHER", "RAM %d%%: %.1f GiB von 31.3 GiB" % (ram, ram * 0.313),
+                      "ZFS-ARC 11.6 GiB, max 15.6 GiB", "Temperatur 35C"),
                  page("HOST", ip, "Laufzeit " + uptime)]),
         menu("SPEICHER", "2 Stores, max %.1f%%  / 18%%" % pct,
              "ZFS 1 Pool ok", "tank " + scan, [

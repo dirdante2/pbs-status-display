@@ -23,17 +23,18 @@ type TaskSum struct {
 	Failed              []string
 }
 type Facts struct {
-	CPU, Temp, Power, RAM, ARC, Iface, IP, In, Out, Up string
-	Stores                                             []Store
-	Root                                               *Store
-	Pools                                              []Pool
-	Disks                                              []Disk
-	Tasks                                              *TaskSum
-	PoolIO                                             map[string][2]float64
-	RAMTemp, NICTemp                                   []Sensor
-	NICs                                               []NIC
-	Shelly                                             *ShellyValue
-	SlowDone                                           bool
+	CPU, Temp, Power, RAM, Iface, IP, In, Out, Up string
+	RAMUsed, RAMTotal, ARCSize, ARCMax            float64 // Byte, 0 = unbekannt
+	Stores                                        []Store
+	Root                                          *Store
+	Pools                                         []Pool
+	Disks                                         []Disk
+	Tasks                                         *TaskSum
+	PoolIO                                        map[string][2]float64
+	RAMTemp, NICTemp                              []Sensor
+	NICs                                          []NIC
+	Shelly                                        *ShellyValue
+	SlowDone                                      bool
 }
 
 // Sensor ist eine Temperatur aus hwmon (RAM-Module, Netzwerkkarten).
@@ -100,10 +101,10 @@ func buildMenu(f Facts, alarms []string) []Menu {
 			strom = pg("STROM", "Shelly nicht erreichbar", "CPU-Paket "+dash(f.Power))
 		}
 	}
-	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+dash(f.Temp), "RAM "+dash(f.RAM)+"  "+ramT+"  ARC "+dash(f.ARC), server), []Page{
+	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
 		pg("CPU", "Last "+dash(f.CPU), "Temperatur "+dash(f.Temp), "Paket-Leistung "+dash(f.Power)),
 		strom,
-		pg("ARBEITSSPEICHER", "RAM ca. "+dash(f.RAM)+"  "+ramT, "ZFS-ARC "+dash(f.ARC)),
+		pg("ARBEITSSPEICHER", "RAM "+dash(f.RAM)+": "+size(f.RAMUsed)+" von "+size(f.RAMTotal), "ZFS-ARC "+size(f.ARCSize)+", max "+size(f.ARCMax), "Temperatur "+ramT),
 		pg("HOST", "IPv4 "+dash(f.IP), "Laufzeit "+dash(f.Up)),
 	}})
 
@@ -218,4 +219,30 @@ func buildMenu(f Facts, alarms []string) []Menu {
 	m = append(m, Menu{pg("NETZ "+dash(f.Iface), "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 
 	return m
+}
+
+// size: Byte als GiB, unter 1 GiB als MiB; 0 = unbekannt
+func size(b float64) string {
+	switch {
+	case b <= 0:
+		return "--"
+	case b < 1<<30:
+		return fmt.Sprintf("%.0f MiB", b/(1<<20))
+	}
+	return fmt.Sprintf("%.1f GiB", b/(1<<30))
+}
+
+// ramLine: RAM-Zeile der Übersicht, höchstens 32 Zeichen. Ohne Sensor entfällt die Temperatur
+// (die Unterseite zeigt dann "--").
+func ramLine(f Facts, temp string) string {
+	arc := strings.NewReplacer(" GiB", "G", " MiB", "M").Replace(size(f.ARCSize))
+	total := "--"
+	if f.RAMTotal > 0 {
+		total = fmt.Sprintf("%.0fG", f.RAMTotal/(1<<30))
+	}
+	l := "RAM " + dash(f.RAM) + " von " + total
+	if temp != "--" {
+		l += "  " + temp
+	}
+	return l + "  ARC " + arc
 }

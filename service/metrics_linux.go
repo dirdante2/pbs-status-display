@@ -82,7 +82,7 @@ func fast(c Config, old *counters) Snapshot {
 			m[f[0]] = num(f[1]) * 1024
 		}
 	}
-	arc, min := 0., 0.
+	arc, min, max := 0., 0., 0.
 	for _, l := range strings.Split(read("/proc/spl/kstat/zfs/arcstats"), "\n") {
 		f := strings.Fields(l)
 		if len(f) >= 3 {
@@ -91,6 +91,8 @@ func fast(c Config, old *counters) Snapshot {
 				arc = num(f[2])
 			case "c_min":
 				min = num(f[2])
+			case "c_max":
+				max = num(f[2])
 			}
 		}
 	}
@@ -103,6 +105,7 @@ func fast(c Config, old *counters) Snapshot {
 			used = 0
 		}
 		ram = fmt.Sprintf("%.0f%%", 100*used/m["MemTotal:"])
+		s.f.RAMUsed, s.f.RAMTotal = used, m["MemTotal:"]
 		if 100*used/m["MemTotal:"] >= float64(c.RAMPercent) {
 			s.alarm("RAM voll")
 		}
@@ -124,7 +127,7 @@ func fast(c Config, old *counters) Snapshot {
 		s.note("Shelly-Steckdose nicht erreichbar")
 	}
 	s.f.PoolIO = currentIO()
-	s.f.ARC = fmt.Sprintf("%.1f GiB", arc/(1<<30))
+	s.f.ARCSize, s.f.ARCMax = arc, max
 	iface := c.Interface
 	if iface == "" {
 		for _, l := range strings.Split(read("/proc/net/route"), "\n") {

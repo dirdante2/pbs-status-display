@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 - neu: Knopf und Anzeige auf der Webseite auch mit echtem Controller (Firmware 1.1.0)
+- geändert: RAM mit Gesamtgröße, ZFS-ARC unter 1 GiB in MiB und mit Obergrenze
 - behoben: kurze Klicks gingen beim virtuellen Display bei dunkler Anzeige verloren
 - geändert: behobene, noch nicht quittierte Alarme sind als behoben gekennzeichnet
 - neu: Shelly-Kanal wählbar, Auswahl zeigt alle Kanäle mit Namen und Leistung

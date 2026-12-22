@@ -60,7 +60,7 @@ func demoLoop() {
 func demoSnapshot(t time.Duration) Snapshot {
 	w := math.Sin(t.Seconds() / 7)
 	f := Facts{
-		CPU: fmt.Sprintf("%.0f%%", 9+4*w), Temp: "41C", Power: "3.2W", RAM: "38%", ARC: "11.6 GiB",
+		CPU: fmt.Sprintf("%.0f%%", 9+4*w), Temp: "41C", Power: "3.2W", RAM: "38%", RAMUsed: 11.9 * (1 << 30), RAMTotal: 31.3 * (1 << 30), ARCSize: 11.6 * (1 << 30), ARCMax: 15.6 * (1 << 30),
 		Iface: "bond0", IP: "192.0.2.10", In: "3.1 Mb/s", Out: "0.4 Mb/s", Up: "23d 04h 12m",
 		Root:   &Store{Name: "/", Pct: 18.4, Free: "48.2 GiB frei"},
 		Stores: []Store{{Name: "backup", Pct: 61.3, Free: "4.21 TiB frei"}, {Name: "offsite", Pct: 37.9, Free: "2.30 TiB frei"}},
