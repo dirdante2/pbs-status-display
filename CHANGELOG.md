@@ -5,6 +5,7 @@
 - neu: Firmware-Version getrennt von der App-Version, vom Controller gemeldet, im Web und auf dem Display
 - neu: Statusseite erkennt laufenden Gerätetest und Controller ohne Firmware
 - neu: Firmware 1.0.0
+- neu: Anschlussplan für Summer mit TIP120 an 5 V als Alternative
 
 ## 0.2.0 – 2026-12-22
 - neu: fertige Binärdatei als GitHub-Release, Installation und Update mit einem Befehl

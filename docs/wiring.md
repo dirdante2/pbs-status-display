@@ -12,7 +12,7 @@ A free internal **USB 2.0 header** on the mainboard (9-pin, e.g. `USB_3_4` or `U
 direct USB 2.0-header-to-USB-C cable to the RP2040 Zero. Check orientation and the D+/D− lines of the cable.
 
 - No second power source. All GNDs together.
-- The Zero's 3V3 supplies OLED, LED and buzzer. Check the current budget of all three running at once.
+- The Zero's 3V3 supplies OLED, LED and buzzer (with the TIP120 variant the buzzer runs from 5V). Check the current budget of all three running at once.
 
 ## 2 · OLED and push button
 
@@ -45,6 +45,24 @@ GND ─────────────┴───────────�
 
 Q1 is SOT-23; on perfboard use a SOT-23 adapter. The 100 kΩ keeps the gate low during reset.
 GP1 high switches the buzzer on.
+
+### Alternative: TIP120 at 5 V
+
+Easier to solder (TO-220, no SMD adapter), for an active buzzer rated for about 3–5 V. It replaces the whole Q1 stage above,
+the firmware stays the same. Diagram in German, [SVG](images/wiring/buzzer-tip120.svg):
+
+![Active buzzer on a TIP120](images/wiring/buzzer-tip120.png)
+
+| From | To |
+|---|---|
+| Zero 5V | buzzer + |
+| buzzer − | TIP120 pin 2 (collector) |
+| GP1 through 1 kΩ | TIP120 pin 1 (base) |
+| Zero GND | TIP120 pin 3 (emitter) |
+
+- Never connect 5 V to a GPIO. GP1 reaches the base only through the 1 kΩ resistor.
+- The metal tab is connected to the collector: insulate it.
+- The buzzer gets less than 5 V, as the TIP120 drops part of it.
 
 ## 4 · Push button with red LED (4 wires)
 

@@ -19,6 +19,9 @@
 | 2 | Cable ties | strain relief |
 | – | 3D-printed enclosure (PETG or PLA) | see [hardware.md](hardware.md) |
 
+Buzzer alternative with a [TIP120](wiring.md#alternative-tip120-at-5-v): 1 × TIP120 (TO-220), 1 × 1 kΩ and an active buzzer for about
+3–5 V. This saves one AO3400A, one SOT-23 adapter, one 330 Ω and one 100 kΩ resistor.
+
 All resistors 0.25 W or 0603/0805 SMD, value tolerance uncritical.
 
 Host side: a Proxmox Backup Server with a free internal USB 2.0 header and a free 3.5″ bay, a 5.25″ bay with adapter or a panel cutout. Optional: a Shelly Plus Plug / Plug S Gen2/Gen3 for total power.

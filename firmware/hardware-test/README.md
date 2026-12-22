@@ -8,7 +8,7 @@ Den externen Taster an GP2 zwei Sekunden gedrückt halten und loslassen. Die LED
 
 ## Installation
 
-1. OLED, Taster und LED nach [Schaltplan](../../docs/wiring.md) anschließen. Den optionalen aktiven 3,3-V-Summer über die Treiberstufe an GP1 anschließen. Auf Seite 8 ertönt bei jedem Durchlauf ein Ton für eine Sekunde.
+1. OLED, Taster und LED nach [Schaltplan](../../docs/wiring.md) anschließen. Den optionalen aktiven 3,3-V-Summer über die Treiberstufe an GP1 anschließen, alternativ einen 5-V-Summer [über TIP120](../../docs/wiring.md#alternative-tip120-at-5-v). Auf Seite 8 ertönt bei jedem Durchlauf ein Ton für eine Sekunde.
 2. Auf einem neuen RP2040-Zero zuerst [MicroPython für den Pico](https://micropython.org/download/RPI_PICO/) installieren. Bei vorhandener Firmware PBS-Dienst und serielle Programme schließen. Nur das gewünschte MicroPython-Board über USB anschließen, ohne BOOT zu drücken.
 3. Unter Windows im Ordner firmware/hardware-test **Geraetetest.cmd** doppelklicken. Auf die Meldung „Dauertest installiert“ warten. Das Fenster kann jetzt geschlossen werden. Für den Betrieb genügt eine USB-Stromversorgung.
 4. Eine Runde dauert ohne Tastendruck etwa 64 Sekunden. Kurz drücken schaltet weiter. Auf Seite 5 zählt der Taster stattdessen die Betätigungen und die Seite wechselt automatisch nach acht Sekunden.
