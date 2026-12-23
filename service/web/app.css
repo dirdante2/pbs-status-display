@@ -290,12 +290,10 @@ html:has(.savebar){scroll-padding-bottom:calc(var(--nav,0px) + 6rem)}
 .activity .rows{margin-top:-.4rem}
 .activity .rows>li{padding:.45rem 0}
 .versions{font-size:1.125rem}
-.cards{margin-top:.75rem;border-top:1px solid var(--line)}
-.cards>li{padding:.6rem 0}
-.cards>li>:first-child{flex-basis:6rem}
 .flow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.25rem 1.25rem}
 .flow>span{display:inline-flex;align-items:center;gap:.35rem}
 .flow .i{width:1rem;height:1rem;color:var(--muted)}
 .t-network .more .pairs{flex-basis:100%}
-.members{flex-basis:100%;display:grid;gap:.6rem;margin-top:.25rem;padding-left:.75rem;border-left:2px solid var(--line)}
+.t-network .rows>li>:first-child{flex-basis:6rem}
+.members{flex-basis:100%;display:grid;gap:1.25rem;margin-top:.25rem;padding-left:.75rem;border-left:2px solid var(--line)}
 .members li{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center;justify-content:space-between}

@@ -108,18 +108,18 @@ function networkTile(s) {
   const ips = x => h('span.muted', x.IPs?.join(', ') || t('net.noip'))
   const role = x => x.Up && x.Bond && h('span.chip' + (x.Bond == 'active' ? '.ok' : ''), t(x.Bond == 'active' ? 'net.active' : 'net.passive'))
   const speeds = x => x.Up ? h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out)) : h('p.flow' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))
+  const extra = (x, master) => pairs([
+    x.Up && [t('net.speed'), `${x.Speed ? value(x.Speed.replace(' ', '')) : t('na')}${x.Half ? ' ' + t('net.half') : ''}`],
+    master && [t('net.master'), master], [t('net.temp'), h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp))],
+    [t('net.rx'), total(x.RX)], [t('net.tx'), total(x.TX)]], '.small')
   // Karten eines Verbunds teilen sich die Adresse: Sie steht einmal beim Verbund
   const byMaster = {}
   for (const x of cards) (byMaster[x.Master ? `${x.Master} ${x.IPs}` : `/${x.Name}`] ??= []).push(x)
   const groups = Object.values(byMaster)
   return panel('network', t('group.network'), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
-    groups.length > 0 && h('ul.rows.cards', groups.map(g => g.length > 1
-      ? h('li', h('strong', g[0].Master), ips(g[0]), h('ul.members', g.map(x => h('li', h('span', x.Name), role(x), speeds(x)))))
-      : h('li', h('strong', g[0].Name, ' ', role(g[0])), ips(g[0]), speeds(g[0])))),
-    cards.length > 0 && details(t('more'), h('ul.rows', cards.map(x => h('li', h('strong', x.Name), pairs([
-      [t('net.speed'), x.Up ? `${x.Speed ? value(x.Speed.replace(' ', '')) : t('na')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink')],
-      x.Master && [t('net.master'), x.Master], [t('net.temp'), h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp))],
-      [t('net.rx'), total(x.RX)], [t('net.tx'), total(x.TX)]], '.small'))))))
+    groups.length > 0 && details(t('more'), h('ul.rows', groups.map(g => g.length > 1
+      ? h('li', h('strong', g[0].Master), ips(g[0]), h('ul.members', g.map(x => h('li', h('strong', x.Name), role(x), speeds(x), extra(x)))))
+      : h('li', h('strong', g[0].Name, ' ', role(g[0])), ips(g[0]), speeds(g[0]), extra(g[0], g[0].Master))))))
 }
 
 export default function overview(box, app) {
