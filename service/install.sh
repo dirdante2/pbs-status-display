@@ -81,7 +81,7 @@ main() {
     while test $# -gt 0; do
         case "$1" in
             --local) only_local=1 ;;
-            --lan) ;; # default since 0.4.0
+            --lan) ;; # default since 0.5.0
             --from-app) app=1 ;;
             --version) shift; version=${1:-} ;;
             *) echo "Error: unknown option: $1" >&2; exit 1 ;;

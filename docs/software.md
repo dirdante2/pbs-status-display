@@ -100,7 +100,7 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `CPUAlarmC` / `DiskAlarmC` / `RAMTempC` / `NICTempC` | 90 / 55 / 70 / 80 | temperature thresholds in °C |
 | `FullPercent` / `PoolFullPercent` / `RootFullPercent` / `RAMPercent` | 90 / 90 / 90 / 95 | usage thresholds in % |
 
-Version 0.3.0 and older reject the fields added in 0.4.0. For a manual downgrade restore `config.json.alt`.
+Version 0.3.0 and older reject the fields added in 0.5.0. For a manual downgrade restore `config.json.alt`.
 
 The service runs as root (RAPL, SMART, PBS commands) and needs `stty`, `proxmox-backup-manager`,
 and if used `smartctl` and `zpool` in its PATH.

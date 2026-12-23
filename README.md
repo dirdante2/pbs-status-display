@@ -7,26 +7,42 @@ A Go service on the PBS host collects system, ZFS, SMART, network and backup-tas
 and sends ready-made screen pages to the controller. The controller handles the menu, alarms and
 acknowledgement on its own, so it keeps alarming even if the host freezes.
 
-The same service ships a **web app** for phone and desktop: state of the server at a glance, live display with button,
-pages sorted by drag and drop, settings with short explanations, light and dark mode, German and English, password and
-updates by one click. Its **virtual display** behaves exactly like the hardware, so the whole thing is usable without
-building anything.
+The same service ships a **web app** for phone and desktop, in light and dark, German and English. Its **virtual display**
+behaves exactly like the hardware, so the whole thing is usable without building anything.
 
-> **Status:** the service runs in production on one PBS, and the first device has been built (photo, running demo data).
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/images/web/overview-dark.png">
+<img src="docs/images/web/overview.png" alt="Overview on the web page">
+</picture>
+
+> **Status:** the service runs in production on one PBS, and the first device has been built (photo below, running demo data).
 > Print the front and snap test pieces before the full V6 enclosure kit.
-> Web page, alarms and OLED speak German or English, switchable on the web page. The pictures of the OLED below show German.
+
+## Web app
+
+- **Overview:** is everything fine, what is running right now, and the live display with its button
+- **Pages:** sort and hide the display pages by drag and drop, with a preview
+- **Alarms:** all alarm types with their state and limits
+- **Settings:** simple menus with short explanations, guided setup, password
+- **Updates:** checked every day and shown in the side bar with all changes, installed only when you click
+
+| Arrange pages | Updates and changes |
+|---|---|
+| ![Arrange pages](docs/images/web/arrange.png) | ![Update page with the list of changes](docs/images/web/update.png) |
+
+| Alarm | Phone, light | Phone, dark |
+|---|---|---|
+| ![Alarm on the overview](docs/images/web/alarm.png) | ![Phone, light](docs/images/web/mobile-light.png) | ![Phone, dark](docs/images/web/mobile.png) |
+
+## The display
 
 ![Finished device with OLED and illuminated button](docs/images/device/overview.jpeg)
 
-![Overview on the web page](docs/images/web/overview.png)
-
-## What it shows
-
-Order and visibility of all pages except the first can be changed on the web page. Hidden pages are still monitored.
+Order and visibility of all pages except the first can be changed in the web app. Hidden pages are still monitored.
 
 | Page | Content | Sub pages (hold 1 s) |
 |---|---|---|
-| Alarms (start page) | big `OK`, or `OK` plus what is running right now (backup, sync, verify, cleanup, scrub, resilver, RAID rebuild), or number of active alarms | one per alarm |
+| Alarms (start page) | big `OK`, what is running right now (backup, sync, verify, cleanup, scrub, resilver, RAID rebuild) or the active alarms | one per alarm |
 | Overview | CPU load/cores/clock/temperature, RAM, ZFS ARC, power | CPU, power (Shelly plug), memory, host |
 | Storage | datastores, root filesystem, ZFS pools, scrub/resilver progress | one per datastore and pool, with read/write rate |
 | Backups | running / OK / failed backup and verify tasks | one per failed task |
@@ -35,8 +51,11 @@ Order and visibility of all pages except the first can be changed on the web pag
 
 <p>
 <img src="docs/images/oled/ok.png" width="49%" alt="OLED start page OK">
+<img src="docs/images/oled/activity.png" width="49%" alt="OLED start page with running backup and scrub">
 <img src="docs/images/oled/overview.png" width="49%" alt="OLED overview page">
+<img src="docs/images/oled/storage.png" width="49%" alt="OLED storage page">
 <img src="docs/images/oled/zfs.png" width="49%" alt="OLED ZFS sub page">
+<img src="docs/images/oled/network.png" width="49%" alt="OLED network page">
 <img src="docs/images/oled/alarm.png" width="49%" alt="OLED alarm page">
 </p>
 
@@ -101,12 +120,6 @@ cd service && go run . -demo
 | `hardware/` | print files for both enclosures, wiring diagram generator |
 | `docs/` | documentation and images |
 | `deploy/` | packaging, deployment and release scripts |
-
-## Screenshots
-
-| Arrange pages | Alarm | Mobile, dark |
-|---|---|---|
-| ![Arrange pages](docs/images/web/arrange.png) | ![Alarm](docs/images/web/alarm.png) | ![Mobile](docs/images/web/mobile.png) |
 
 ## Security
 
