@@ -175,23 +175,21 @@ func TestSetupWeb(t *testing.T) {
 	defer func() { serialGlob = old }()
 	serialGlob = filepath.Join(t.TempDir(), "keiner*")
 	for _, c := range []struct {
-		typ, body string
-		code      int
+		body string
+		code int
 	}{
-		{"text/plain", `{"Device":"x","Action":"test"}`, 415},
-		{"application/json", `{"Device":"x","Action":"rm"}`, 400},
-		{"application/json", `{"Device":"/etc/passwd","Action":"test"}`, 404},
+		{`{"Device":"x","Action":"rm"}`, 400},
+		{`{"Device":"/etc/passwd","Action":"test"}`, 404},
 	} {
-		r := httptest.NewRequest("POST", "/controller", strings.NewReader(c.body))
-		r.Header.Set("Content-Type", c.typ)
+		r := httptest.NewRequest("POST", "/api/device", strings.NewReader(c.body))
 		w := httptest.NewRecorder()
-		serve(w, r)
+		postDevice(w, r)
 		if w.Code != c.code {
 			t.Fatal(c, w.Code)
 		}
 	}
 	w := httptest.NewRecorder()
-	serve(w, httptest.NewRequest("GET", "/controller", nil))
+	getDevice(w, httptest.NewRequest("GET", "/api/device", nil))
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"Bundled":"`+firmware.Version+`"`) {
 		t.Fatal(w.Body)
 	}

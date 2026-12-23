@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
+	"os"
 	"os/exec"
 	"strings"
 	"sync/atomic"
@@ -39,7 +40,7 @@ func link() {
 		}
 		if flashing() {
 			mu.Lock()
-			state.USB, state.Panel = "Controller wird eingerichtet", nil
+			state.USB, state.Panel = msg("setup_running"), nil
 			mu.Unlock()
 			time.Sleep(500 * time.Millisecond)
 			continue
@@ -48,7 +49,7 @@ func link() {
 		err := session(c)
 		portMu.Unlock()
 		mu.Lock()
-		state.USB = err.Error()
+		state.USB = asMsg(err)
 		state.Panel = nil
 		mu.Unlock()
 		time.Sleep(3 * time.Second)
@@ -75,29 +76,36 @@ func ttyResult(n int, e error) (int, error) {
 func openPort(dev string) (port, error) {
 	fd, err := syscall.Open(dev, syscall.O_RDWR|syscall.O_NOCTTY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", dev, err)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fail("port_missing", dev)
+		}
+		return nil, fail("port_error", dev+": "+err.Error())
 	}
 	if _, err = run("stty", "-F", dev, "raw", "-echo", "115200"); err != nil {
 		syscall.Close(fd)
-		return nil, fmt.Errorf("stty: %w", err)
+		return nil, fail("port_error", "stty: "+err.Error())
 	}
 	return tty(fd), nil
 }
 
-func setUSB(s string) {
+func setUSB(m Msg) {
 	mu.Lock()
-	state.USB = s
+	state.USB = m
 	mu.Unlock()
 }
 
-func reply(line string) bool {
+// reply übernimmt die Antwort des Controllers. ack = sie bezieht sich auf die gesendeten Alarme: Ein gerade
+// eingeschalteter Controller kennt noch keine, das ist keine Quittierung.
+func reply(line string, ack bool, usb Msg) bool {
 	var v Panel
 	if json.Unmarshal([]byte(line), &v) != nil || v.Pending == nil {
 		return false
 	}
-	notePanel(v)
+	if ack {
+		notePanel(v)
+	}
 	mu.Lock()
-	state.Panel, state.LastReply, state.USB = &v, time.Now(), "Verbunden"
+	state.Panel, state.LastReply, state.USB = &v, time.Now(), usb
 	mu.Unlock()
 	return true
 }
@@ -105,10 +113,10 @@ func reply(line string) bool {
 // released: Die Anzeige muss den Anschluss abgeben.
 func released(c Config) error {
 	if flashing() {
-		return fmt.Errorf("Controller wird eingerichtet")
+		return fail("setup_running")
 	}
 	if cfg().Device != c.Device {
-		return fmt.Errorf("Gerät geändert")
+		return fail("device_changed")
 	}
 	return nil
 }
@@ -122,13 +130,13 @@ func hello(r *lineReader, c Config) error {
 	test, blank := "", false
 	seen := func(l string) bool {
 		if m := reTestLine.FindStringSubmatch(l); m != nil {
-			test = m[1] + "/8 " + m[2]
+			test = m[1]
 			return true
 		}
 		blank = blank || strings.Contains(l, ">>>") || l == "'?'"
-		return blank || reply(l)
+		return blank || reply(l, false, msg("connected"))
 	}
-	setUSB("Suche Controller-Programm")
+	setUSB(msg("searching"))
 	end := time.Now().Add(testSilence)
 	for time.Now().Before(end) {
 		if e := released(c); e != nil {
@@ -143,12 +151,12 @@ func hello(r *lineReader, c Config) error {
 		}
 	}
 	if blank {
-		return fmt.Errorf("Controller ohne Firmware – unter „Controller einrichten“ aufspielen")
+		return fail("no_firmware")
 	}
 	// Gerätetest: nur mitlesen, nie senden
 	last := time.Now()
 	for test != "" {
-		setUSB("Gerätetest läuft · Seite " + test)
+		setUSB(msg("testing", test))
 		if e := released(c); e != nil {
 			return e
 		}
@@ -159,7 +167,7 @@ func hello(r *lineReader, c Config) error {
 		if ok {
 			last = time.Now()
 		} else if time.Since(last) > testSilence {
-			return fmt.Errorf("Gerätetest beendet")
+			return fail("test_ended")
 		}
 	}
 	return nil // Antwort erhalten oder Firmware vor 1.0.0, die "?" nicht kennt
@@ -181,7 +189,17 @@ func session(c Config) error {
 	for len(keyDown) > 0 {
 		<-keyDown // Drücke von vor der Verbindung verwerfen
 	}
-	for {
+	mu.Lock()
+	early := !ready(state.Snapshot)
+	mu.Unlock()
+	if early {
+		// Bis zur ersten vollständigen Messung gehen keine Pakete raus. Schonfrist, damit das Display so lange nicht
+		// "keine Daten" meldet, etwa nach einem Absturz ohne Abmeldung.
+		if e := writeAll(p, []byte("\"bye\"\n"), 2500*time.Millisecond); e != nil {
+			return e
+		}
+	}
+	for sent := 0; ; {
 		start := time.Now()
 		if e := released(c); e != nil {
 			return e
@@ -190,14 +208,20 @@ func session(c Config) error {
 		s := state.Snapshot
 		mu.Unlock()
 		c = cfg()
-		b, e := wire(s, c)
-		if e != nil {
+		b, usb := askVersion, msg("checking")
+		if ready(s) {
+			var e error
+			if b, e = wire(s, c); e != nil {
+				return e
+			}
+			sent++
+			usb = msg("connected")
+		}
+		if e := writeAll(p, b, 2500*time.Millisecond); e != nil {
 			return e
 		}
-		if e = writeAll(p, b, 2500*time.Millisecond); e != nil {
-			return e
-		}
-		if e = attend(r, key, start); e != nil {
+		// Erst ab dem zweiten Paket ist sicher, dass die Antwort nicht noch zu einer früheren Abfrage gehört
+		if e := attend(r, key, start, func(l string) bool { return reply(l, sent > 1, usb) }); e != nil {
 			return e
 		}
 	}

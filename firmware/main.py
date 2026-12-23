@@ -4,7 +4,7 @@ from machine import Pin, SPI, WDT, PWM
 from ui import UI, led_level, LOST, GRACE
 
 # Firmware-Version, unabhängig von der App-Version. Bei jeder Änderung an main.py oder ui.py erhöhen.
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 
 led = PWM(Pin(0))
@@ -83,7 +83,7 @@ ui.duration = 60000
 if DEMO:
     ui.page = 1
     ui.until = ui.idle
-menus = [["PBS", "Warte auf Host", "", "", []]]
+menus = [["PBS", "Warte auf Host", "Waiting for host", "", []]]
 
 def report(now):
     s = ui.state(now)
@@ -145,6 +145,8 @@ while True:
                     menus, alarms = p, a
                     busy = len(data) > 5 and data[5] == 1
                     counts = [len(m[4]) for m in menus]
+                    if len(data) > 6:
+                        ui.lang = data[6]
                     ui.idle, ui.duration, timeout = idle*1000, duration*1000, limit*1000
                     last = now
                     ui.fit(counts)

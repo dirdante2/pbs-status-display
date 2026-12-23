@@ -31,6 +31,25 @@ def send(data, mode=0):
 send(bytes.fromhex("aea1c8608170a83fad81d550d300d922db35dc3530a4a6"))
 buf = bytearray(8192)
 fb = framebuf.FrameBuffer(buf, 256, 64, framebuf.GS4_HMSB)
+# Der Dienst setzt hier beim Aufspielen die gewaehlte Sprache ein.
+LANG = "de"
+EN = {
+    "Ausrichtung": "Orientation", "Graustufen": "Gray levels", "Pixelraster": "Pixel grid", "Schwarzbild": "Black image",
+    "Taster GP2": "Button GP2", "Summer GP1": "Buzzer GP1", "aus": "off", "bei Druck": "when pressed",
+    "pulsierend": "pulsing", "schnell blinkend": "blinking fast", "Doppelblitz": "double flash",
+    "LINKS       OBEN       RECHTS": "LEFT         TOP        RIGHT", "Kurz: weiter   2 s: Ende": "Short: next    2 s: end",
+    "UNTEN": "BOTTOM", "Gleich 6 s ganz dunkel": "Next: 6 s fully dark", "GEDRUECKT": "PRESSED",
+    "Bitte kurz druecken": "Press briefly", "Druecke hier: %d": "Presses here: %d",
+    "Simulation: 4 s pro Puls": "Simulation: 4 s per pulse", "150 ms an / 150 ms aus": "150 ms on / 150 ms off",
+    "Naechste Seite: 1 s Ton": "Next page: 1 s tone", "SUMMER AN": "BUZZER ON", "SUMMER AUS": "BUZZER OFF",
+    "Weiter mit Seite 1": "Continues with page 1",
+}
+
+
+def tr(s):
+    return EN.get(s, s) if LANG == "en" else s
+
+
 pages = (
     ("Ausrichtung", "100 %"),
     ("Graustufen", "10 %"),
@@ -59,14 +78,14 @@ def brightness(i, t, pressed):
 def show(i, t, pressed, count):
     name, light = pages[i]
     fb.fill(0)
-    fb.text("PBS TEST   %d/8   %s" % (i + 1, name), 4, 2, 15)
+    fb.text("PBS TEST   %d/8   %s" % (i + 1, tr(name)), 4, 2, 15)
     fb.hline(0, 12, 256, 5)
-    fb.text("LED: " + light, 5, 17, 12)
+    fb.text("LED: " + tr(light), 5, 17, 12)
     if i == 0:
         fb.rect(0, 0, 256, 64, 15)
-        fb.text("LINKS       OBEN       RECHTS", 9, 30, 15)
-        fb.text("Kurz: weiter   2 s: Ende", 9, 43, 12)
-        fb.text("UNTEN", 108, 54, 15)
+        fb.text(tr("LINKS       OBEN       RECHTS"), 9, 30, 15)
+        fb.text(tr("Kurz: weiter   2 s: Ende"), 9, 43, 12)
+        fb.text(tr("UNTEN"), 108, 54, 15)
     elif i == 1:
         for x in range(16):
             fb.fill_rect(x * 16, 29, 16, 22, x)
@@ -79,20 +98,20 @@ def show(i, t, pressed, count):
         if t >= 2000:
             fb.fill(0)
         else:
-            fb.text("Gleich 6 s ganz dunkel", 5, 36, 15)
+            fb.text(tr("Gleich 6 s ganz dunkel"), 5, 36, 15)
     elif i == 4:
-        fb.text("GEDRUECKT" if pressed else "Bitte kurz druecken", 5, 32, 15)
-        fb.text("Druecke hier: %d" % count, 5, 46, 12)
+        fb.text(tr("GEDRUECKT" if pressed else "Bitte kurz druecken"), 5, 32, 15)
+        fb.text(tr("Druecke hier: %d") % count, 5, 46, 12)
     elif i == 5:
-        fb.text("Simulation: 4 s pro Puls", 5, 33, 15)
+        fb.text(tr("Simulation: 4 s pro Puls"), 5, 33, 15)
         fb.rect(5, 46, 246, 10, 7)
         fb.fill_rect(7, 48, int(242 * brightness(i, t, False)), 6, 15)
     elif i == 6:
-        fb.text("150 ms an / 150 ms aus", 5, 33, 15)
-        fb.text("Naechste Seite: 1 s Ton", 5, 47, 12)
+        fb.text(tr("150 ms an / 150 ms aus"), 5, 33, 15)
+        fb.text(tr("Naechste Seite: 1 s Ton"), 5, 47, 12)
     else:
-        fb.text("SUMMER AN" if t < 1000 else "SUMMER AUS", 5, 33, 15)
-        fb.text("Weiter mit Seite 1", 5, 47, 12)
+        fb.text(tr("SUMMER AN" if t < 1000 else "SUMMER AUS"), 5, 33, 15)
+        fb.text(tr("Weiter mit Seite 1"), 5, 47, 12)
     for y in range(64):
         send(bytes((176, y, 16, 0)))
         send(memoryview(buf)[128*y:128*y+128], 1)

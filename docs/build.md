@@ -34,26 +34,26 @@ Plug the device into the server's USB (any port for now) and run there as root:
 curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/download/install.sh | sh
 ```
 
-Open the printed web address with `/einrichten` appended.
+Open the printed web address, choose a password and follow the setup. Later you find it under *Settings → Display device*.
 
 ![Setup page: connect, test, install firmware](images/web/setup.png)
 
 ## 6 · Test the hardware
 
-Click **Gerätetest aufspielen**. The page reports when the test runs on the device. Eight pages check the OLED, button,
-LED and buzzer, the expected result of each page is listed under **Was ist zu sehen?**. A short press goes to the next page.
+Click **Start hardware test**. The page reports when the test runs on the device. Eight pages check the OLED, button,
+LED and buzzer, the expected result of each page is listed under **What should I see?**. A short press goes to the next page.
 
 If something is wrong, unplug the device, fix the wiring and plug it in again. The test starts by itself.
 
 ## 7 · Install the firmware
 
-Click **Firmware installieren**. It replaces the test, no button press needed. The service then uses the controller as its
+Click **Install firmware**. It replaces the test, no button press needed. The service then uses the controller as its
 display and shows the firmware version reported by the device.
 
 ## 8 · Mount it
 
 Shut the server down, close the lid, mount the device and connect it to the internal USB 2.0 header. After an update of the
-service the setup page shows whether a newer firmware is available. More: [software](software.md).
+service by command the web page shows whether a newer firmware is available. More: [software](software.md).
 
 ## Without the web page
 

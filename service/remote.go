@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"time"
 )
 
@@ -51,7 +50,7 @@ func webOpen() bool { return time.Since(time.Unix(0, lastWeb.Load())) < webTimeo
 
 // attend wartet nach einem Paket auf die Antwort und dann bis zum nächsten Takt. Dabei reicht es den
 // Webknopf sofort weiter und fragt bei offener Webseite die Anzeige ab.
-func attend(r *lineReader, key *remoteKey, start time.Time) error {
+func attend(r *lineReader, key *remoteKey, start time.Time, reply func(string) bool) error {
 	answered := false
 	var ask time.Time
 	for {
@@ -60,7 +59,7 @@ func attend(r *lineReader, key *remoteKey, start time.Time) error {
 			return nil
 		}
 		if !answered && now.Sub(start) >= 2500*time.Millisecond {
-			return errors.New("Keine Antwort vom Display")
+			return fail("no_answer")
 		}
 		cmd := ""
 		select {
@@ -93,14 +92,14 @@ func remoteReady() bool { return state.Panel != nil && state.Panel.Remote }
 
 // deviceScreen ist die Anzeige des echten Controllers für die Webseite. Aufruf nur mit mu.
 func deviceScreen() Screen {
-	p := state.Panel
+	p, l := state.Panel, state.Config.lang()
 	if p == nil {
-		return Screen{Lines: []string{"PBS", "Controller nicht verbunden", "", ""}}
+		return Screen{Lines: []string{"PBS", tr(l, "Display nicht verbunden"), "", ""}}
 	}
 	v := Screen{Lines: p.Lines, LED: p.Blink, Buzzer: p.Buzzer, Alarm: len(p.Pending) > 0, Page: p.Page, Sub: p.Sub}
 	v.Pulse = !p.Blink && state.f.Tasks != nil && state.f.Tasks.Running > 0
 	if !p.Remote {
-		v.Lines = []string{"PBS", "Firmware aktualisieren", "Anzeige im Web ab 1.1.0", ""}
+		v.Lines = []string{"PBS", tr(l, "Firmware aktualisieren"), tr(l, "Anzeige im Web ab 1.1.0"), ""}
 	}
 	return v
 }

@@ -33,14 +33,14 @@ func virtual() {
 	start := time.Now()
 	ms := func() int64 { return time.Since(start).Milliseconds() }
 	ui := newUI()
-	menus := []VMenu{{Main: []string{"PBS", "Warte auf Host", "", ""}}}
+	menus := []VMenu{{Main: []string{"PBS", tr(cfg().lang(), "Warte auf Host"), "", ""}}}
 	var alarms []string
 	busy := false
 	timeout := int64(20000)
 	last, nextPacket := int64(0), int64(0)
 	key := &remoteKey{}
 	mu.Lock()
-	state.USB = "Virtuelles Display"
+	state.USB = msg("virtual")
 	mu.Unlock()
 	for {
 		now := ms()
@@ -67,6 +67,9 @@ func virtual() {
 					menus, alarms = p, a
 					var bz int
 					busy = len(pkt) > 5 && json.Unmarshal(pkt[5], &bz) == nil && bz == 1
+					if len(pkt) > 6 {
+						json.Unmarshal(pkt[6], &ui.Lang)
+					}
 					ui.IdleMs, ui.DurationMs, timeout = idle*1000, dur*1000, lim*1000
 					last = now
 					ui.fit(counts(menus))
@@ -83,7 +86,7 @@ func virtual() {
 		lost := now >= graceMs && now-last >= timeout
 		all := alarms
 		if lost {
-			all = append(append([]string{}, alarms...), "USB / Host")
+			all = append(append([]string{}, alarms...), lostAlarm)
 		}
 		ui.update(now, all)
 		ui.hold(now, lost)

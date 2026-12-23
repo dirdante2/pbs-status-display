@@ -3,15 +3,14 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	_ "embed"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -20,11 +19,8 @@ import (
 	"pbsdisplay/firmware"
 )
 
-// Einrichtung des Controllers über die Webseite /einrichten: Gerätetest oder Firmware per
+// Einrichtung des Controllers über die Webseite: Gerätetest oder Firmware per
 // MicroPython-Raw-REPL aufspielen. Nur Boards, auf denen MicroPython schon läuft.
-
-//go:embed setup.html
-var setupHTML []byte
 
 var (
 	serialGlob = "/dev/serial/by-id/usb-MicroPython_*"
@@ -41,9 +37,10 @@ const testSilence = 12 * time.Second
 
 // Job ist der laufende oder letzte Einrichtungsvorgang.
 type Job struct {
-	Action, Device, Step, Error string
-	Percent                     int
-	Running, Done               bool
+	Action, Device, Step string
+	Error                *Msg
+	Percent              int
+	Running, Done        bool
 }
 
 var job Job // geschützt durch mu
@@ -77,7 +74,7 @@ func writeAll(p port, b []byte, limit time.Duration) error {
 		b = b[n:]
 		if n == 0 {
 			if time.Now().After(end) {
-				return errors.New("Controller nimmt keine Daten an. USB kurz trennen und erneut versuchen")
+				return fail("board_blocked")
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
@@ -104,7 +101,7 @@ func readUntil(p port, mark string, limit time.Duration) (string, error) {
 			return string(got[:len(got)-len(mark)]), nil
 		}
 	}
-	return string(got), errors.New("Keine Antwort von MicroPython")
+	return string(got), fail("board_silent")
 }
 
 // lineReader sammelt Zeilen über mehrere Aufrufe hinweg.
@@ -168,7 +165,7 @@ func rawExec(p port, code string) (string, error) {
 	}
 	if bad = strings.TrimSpace(bad); bad != "" {
 		l := strings.Split(bad, "\n")
-		return "", errors.New("Controller: " + strings.TrimSpace(l[len(l)-1]))
+		return "", fail("board_error", strings.TrimSpace(l[len(l)-1]))
 	}
 	_, e = readUntil(p, ">", 5*time.Second)
 	return strings.TrimSpace(out), e
@@ -210,7 +207,7 @@ func upload(p port, name string, data []byte, from, to int) error {
 		if _, e := rawExec(p, fmt.Sprintf("w.feed()\nwith open('%s','ab') as f:\n f.write(a2b_base64('%s'))", name, base64.StdEncoding.EncodeToString(data[i:end]))); e != nil {
 			return e
 		}
-		step(from+(to-from)*end/len(data), "Übertragen")
+		step(from+(to-from)*end/len(data), "copy")
 	}
 	_, e := rawExec(p, fmt.Sprintf("w.feed()\nd=rd('%s')\nif hashlib.sha256(d).digest()!=a2b_base64('%s'):\n raise ValueError('Uebertragung fehlerhaft')\ncompile(d,'%s','exec')\ndel d\ngc.collect()",
 		name, sum64(data), name))
@@ -224,7 +221,7 @@ func sum64(b []byte) string {
 
 // install spielt "test" oder "firmware" auf und startet den Controller neu.
 func install(p port, action string) error {
-	step(5, "Laufendes Programm anhalten")
+	step(5, "stop")
 	if e := writeAll(p, []byte("\r\x03\x03"), 3*time.Second); e != nil {
 		return e
 	}
@@ -242,17 +239,17 @@ func install(p port, action string) error {
 	l := strings.Split(strings.ReplaceAll(out, "\r", ""), "\n")
 	k := strings.Fields(l[len(l)-1])
 	if !strings.Contains(out, "RP2040") || len(k) != 2 {
-		return errors.New("Kein RP2040 mit MicroPython")
+		return fail("board_wrong")
 	}
 	if k[0] == "foreign" || k[1] == "foreign" {
-		return errors.New("Auf dem Controller liegt ein fremdes Programm (main.py oder pbs_main.bak). Erst sichern und löschen")
+		return fail("board_foreign")
 	}
-	step(15, "Übertragen")
+	step(15, "copy")
 	if action == "test" {
-		if e = upload(p, "pbs_test.tmp", firmware.Test, 15, 80); e != nil {
+		if e = upload(p, "pbs_test.tmp", testProgram(cfg().lang()), 15, 80); e != nil {
 			return e
 		}
-		step(85, "Programm sichern und Test aktivieren")
+		step(85, "activate")
 		// Vorhandene Firmware sichern; der Test stellt sie nach 2 s Tastendruck wieder her
 		code := "w.feed()\n"
 		if k[0] == "firmware" {
@@ -268,7 +265,7 @@ func install(p port, action string) error {
 		if e != nil {
 			return e
 		}
-		step(85, "Firmware aktivieren")
+		step(85, "activate")
 		_, e = rawExec(p, "w.feed()\nos.rename('pbs_ui.tmp','ui.py')\nos.rename('pbs_test.tmp','main.py')\nif 'pbs_main.bak' in os.listdir():\n os.remove('pbs_main.bak')\nos.sync()")
 	}
 	if e != nil {
@@ -277,8 +274,8 @@ func install(p port, action string) error {
 	return writeAll(p, []byte("import machine\nmachine.reset()\x04"), 3*time.Second)
 }
 
-// verify wartet nach dem Neustart, bis sich das aufgespielte Programm meldet.
-func verify(dev, action string) error {
+// awaitProgram wartet nach dem Neustart, bis sich das aufgespielte Programm meldet.
+func awaitProgram(dev, action string) error {
 	time.Sleep(2 * time.Second)
 	end := time.Now().Add(40 * time.Second)
 	for time.Now().Before(end) {
@@ -302,7 +299,7 @@ func verify(dev, action string) error {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	return errors.New("Übertragen, aber das Programm meldet sich nicht. USB kurz trennen und Verdrahtung prüfen")
+	return fail("board_no_reply")
 }
 
 func runJob(dev, action string) {
@@ -310,9 +307,10 @@ func runJob(dev, action string) {
 	mu.Lock()
 	job.Running, job.Done = false, e == nil
 	if e != nil {
-		job.Error = e.Error()
+		m := asMsg(e)
+		job.Error = &m
 	} else {
-		job.Percent, job.Step = 100, "Fertig"
+		job.Percent, job.Step = 100, "done"
 	}
 	mu.Unlock()
 	if e != nil {
@@ -325,7 +323,7 @@ func runJob(dev, action string) {
 func setup(dev, action string) error {
 	if demoMode {
 		for i := 5; i < 100; i += 5 {
-			step(i, "Übertragen (Demo)")
+			step(i, "copy")
 			time.Sleep(150 * time.Millisecond)
 		}
 		return nil
@@ -341,23 +339,23 @@ func setup(dev, action string) error {
 	if e != nil {
 		return e
 	}
-	step(90, "Neustart, warte auf Rückmeldung")
-	if e = verify(dev, action); e != nil {
+	step(90, "restart")
+	if e = awaitProgram(dev, action); e != nil {
 		return e
 	}
 	// Eingerichteten Controller gleich als Anzeige verwenden
-	c := cfg()
-	if c.Device == dev {
+	return updateConfig(func(c *Config) error {
+		if c.Device == dev {
+			return errUnchanged
+		}
+		c.Device = dev
 		return nil
-	}
-	c.Device = dev
-	if e = saveConfig(c); e != nil {
-		return fmt.Errorf("Aufgespielt, aber Einstellung nicht gespeichert: %w", e)
-	}
-	mu.Lock()
-	state.Config = c
-	mu.Unlock()
-	return nil
+	})
+}
+
+// testProgram ist der Gerätetest in der gewählten Sprache (Zeile LANG = "de" im Programm).
+func testProgram(lang string) []byte {
+	return bytes.Replace(firmware.Test, []byte(`LANG = "de"`), []byte(`LANG = "`+lang+`"`), 1)
 }
 
 func controllers() []string {
@@ -369,50 +367,49 @@ func controllers() []string {
 	return r
 }
 
-func serveSetup(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case "GET":
-		devs := controllers()
-		mu.Lock()
-		v := map[string]interface{}{"Devices": devs, "Boot": len(glob(bootGlob)) > 0, "Job": job, "Bundled": firmware.Version,
-			"Installed": panelVersion(), "USB": state.USB, "Current": state.Config.Device, "Version": state.Version}
-		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(v)
-	case "POST":
-		// JSON erzwingen: fremde Webseiten können so keinen Vorgang auslösen
-		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-			http.Error(w, "JSON erwartet", 415)
-			return
-		}
-		var q struct{ Device, Action string }
-		if json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q) != nil || (q.Action != "test" && q.Action != "firmware") {
-			http.Error(w, "Ungültige Daten", 400)
-			return
-		}
-		known := false
-		for _, d := range controllers() {
-			known = known || d == q.Device
-		}
-		if !known {
-			http.Error(w, "Controller nicht gefunden", 404)
-			return
-		}
-		mu.Lock()
-		busy := job.Running
-		if !busy {
-			job = Job{Action: q.Action, Device: q.Device, Step: "Warte auf Anschluss", Running: true}
-		}
-		mu.Unlock()
-		if busy {
-			http.Error(w, "Einrichtung läuft bereits", 409)
-			return
-		}
-		go runJob(q.Device, q.Action)
-		w.WriteHeader(202)
-	default:
-		w.WriteHeader(405)
+func getDevice(w http.ResponseWriter, r *http.Request) {
+	devs := controllers()
+	mu.Lock()
+	v := map[string]interface{}{"Devices": devs, "Boot": len(glob(bootGlob)) > 0, "Job": job, "Firmware": firmwareState(),
+		"USB": state.USB, "Current": state.Config.Device, "Panel": state.Panel}
+	mu.Unlock()
+	send(w, v)
+}
+
+func postDevice(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Device, Action string }
+	if !receive(w, r, &q) {
+		return
 	}
+	if q.Action != "test" && q.Action != "firmware" {
+		sendError(w, 400, msg("bad_input"))
+		return
+	}
+	if !slices.Contains(controllers(), q.Device) {
+		sendError(w, 404, msg("no_device"))
+		return
+	}
+	if installing() {
+		sendError(w, 409, msg("update_running"))
+		return
+	}
+	if e := startJob(q.Device, q.Action); e != nil {
+		sendError(w, 409, e)
+		return
+	}
+	w.WriteHeader(202)
+}
+
+// startJob ist der einzige Weg, etwas auf den Controller zu spielen: immer nur ein Vorgang gleichzeitig.
+func startJob(dev, action string) error {
+	mu.Lock()
+	defer mu.Unlock()
+	if job.Running {
+		return fail("job_running")
+	}
+	job = Job{Action: action, Device: dev, Step: "wait_port", Running: true}
+	go runJob(dev, action)
+	return nil
 }
 
 // panelVersion: Firmware-Version des verbundenen Controllers, leer = unbekannt. Aufruf nur mit mu.

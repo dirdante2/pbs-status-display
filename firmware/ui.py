@@ -1,10 +1,15 @@
-# Bedienlogik des Frontdisplays. Gleiche Logik in ../ui.go (virtuelles Display).
+# Bedienlogik des Frontdisplays. Gleiche Logik in ../service/ui.go (virtuelles Display).
 # Kurz drücken: nächste Seite (im Untermenü nächste Unterseite). Lang (1 s): Untermenü rein/raus.
 # Im Alarm: 1. Druck anzeigen, 2. Druck quittieren. Display geht nur per Zeitablauf aus.
 import math
 
 WIDTH = 32
 LOST = "USB / Host"
+# Texte je Sprache, gleich in ../service/lang.go
+TEXT = {
+    "de": ("1: Anzeigen", "2: Quittieren", "Daten veraltet"),
+    "en": ("1: Show", "2: Acknowledge", "Data outdated"),
+}
 GRACE = 300000  # nach Start bzw. Host-Neustart 5 min bis zur ersten Verbindungsprüfung
 
 
@@ -19,6 +24,7 @@ class UI:
         self.idle = 60000
         self.duration = 60000
         self.held = False
+        self.lang = "de"
 
     def fit(self, counts):
         self.page %= len(counts)
@@ -88,15 +94,16 @@ class UI:
         # Kopfzeile + 3 Zeilen; None = Anzeige aus. menus: [[titel, z1, z2, z3, [[titel, z1, z2, z3], ...]], ...]
         if now >= self.until:
             return None
+        text = TEXT.get(self.lang, TEXT["de"])
         if self.pending:
             issues = sorted(self.pending)
             pos = (now//4000) % len(issues)
             name = issues[pos]
             start = min(max(0, len(name)-WIDTH), (elapsed % 4000)//250 * max(1, (len(name)-1)//(WIDTH-1)))
             return [self.head("ALARM", "%d/%d" % (pos+1, len(issues))), name[start:start+WIDTH], "",
-                    "2: Quittieren" if self.armed else "1: Anzeigen"]
+                    text[1] if self.armed else text[0]]
         if lost:
-            return [self.head("PBS OFFLINE", ""), "Daten veraltet", "", ""]
+            return [self.head("PBS OFFLINE", ""), text[2], "", ""]
         m = menus[self.page]
         subs = m[4]
         if self.sub >= 0:

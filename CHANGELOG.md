@@ -1,6 +1,16 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.4.0 – 2026-12-23
+- neu: Weboberfläche komplett neu, für Handy und PC, hell/dunkel, Deutsch und Englisch
+- neu: Übersicht mit Gesamtzustand, Alarm bestätigen und Kacheln je Bereich
+- neu: Seiten per Drag & Drop sortieren und ausblenden, auch am OLED
+- neu: Anmeldung mit eigenem Passwort, Zurücksetzen mit `pbsdisplay -reset-password`
+- neu: Update der App per Klick mit automatischem Rückfall, danach Update des Displays
+- neu: geführte Ersteinrichtung
+- neu: Firmware 1.2.0 mit Sprache am OLED
+- geändert: Neuinstallation ist im LAN erreichbar, `--local` nur auf dem Server
+- geändert: JSON-Schnittstelle liegt unter `/api/` und verlangt die Anmeldung
+- behoben: bestätigte Alarme piepten nach einem Neustart des Dienstes erneut
 - neu: Knopf und Anzeige auf der Webseite auch mit echtem Controller (Firmware 1.1.0)
 - neu: CPU mit Kernen, Threads und Takt
 - geändert: Netz-Hauptseite zeigt die Summe aller Netzwerkkarten

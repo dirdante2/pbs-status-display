@@ -34,7 +34,7 @@ LED: unacknowledged alarm = fast red blinking (150 ms); running backup = slow pu
 4. Second short press while the alarm view is visible acknowledges all current alarms and shows the start page.
 5. New alarms reset the acknowledgement. Acknowledgements live in RAM and are lost on controller restart.
 
-The web page lists active and unacknowledged alarms separately.
+The web page lists active and unacknowledged alarms and can acknowledge them as well.
 
 ### Connection alarm "USB / Host"
 
@@ -74,13 +74,15 @@ Notes:
 
 ## Configuration
 
-`/opt/pbsdisplay/config.json`. Most fields can be edited on the web page `/einstellungen` or `/alarme`;
+`/opt/pbsdisplay/config.json`. Most fields can be edited on the web page;
 saving writes the file atomically and applies immediately, no restart needed.
 
 | Field | Default | Meaning |
 |---|---|---|
 | `Device` | `virtuell` | `virtuell` = display only on the web page; otherwise `/dev/serial/by-id/…` (preferred) or `/dev/ttyACM…` |
-| `Listen` | `127.0.0.1:8787` | web address; file only |
+| `Listen` | `127.0.0.1:8787` | web address; file only. New installations: `0.0.0.0:8787`, with `--local`: `127.0.0.1:8787` |
+| `Language` | `de` | `de` or `en`, for web page, alarms and OLED |
+| `Order` / `Hidden` | `[]` | page IDs in display order / hidden pages, e.g. `speicher/store:backup` |
 | `Interface` | empty | network interface whose IPv4 address is shown; empty = default IPv4 route |
 | `Shelly` | empty | base URL of a Shelly plug, e.g. `http://192.0.2.20`; empty = off |
 | `ShellyChannel` | `0` | channel of the Shelly, counted from 0 (power strip: 0 to 3) |
@@ -95,22 +97,52 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `CPUAlarmC` / `DiskAlarmC` / `RAMTempC` / `NICTempC` | 90 / 55 / 70 / 80 | temperature thresholds in °C |
 | `FullPercent` / `PoolFullPercent` / `RootFullPercent` / `RAMPercent` | 90 / 90 / 90 / 95 | usage thresholds in % |
 
+Version 0.3.0 and older reject the fields added in 0.4.0. For a manual downgrade restore `config.json.alt`.
+
 The service runs as root (RAPL, SMART, PBS commands) and needs `stty`, `proxmox-backup-manager`,
 and if used `smartctl` and `zpool` in its PATH.
 
-## Web pages
+## Web page
 
-| Path | Content |
+Static files in `service/web/` (HTML, CSS, ES modules, no build step, nothing loaded from outside), embedded in the binary.
+Texts are in `web/i18n/de.json` and `en.json`. The service sends messages as codes, only OLED and alarm texts are translated in
+Go (`lang.go`).
+
+| Address | Content |
 |---|---|
-| `/` | virtual display with button, LED and buzzer; all screen pages; current settings |
-| `/einstellungen` | settings form: device, timeouts, interface, Shelly, pools, NICs, disks |
-| `/einrichten` | set up the controller: hardware test, firmware, versions |
-| `/alarme` | all alarm types with trigger, current state and threshold |
-| `/status`, `/display`, `/config` | JSON for the pages above |
-| `/shelly?url=` | channels of a Shelly with name and power, for the settings form (read only) |
-| `POST /key` | button on the web page (`down` / `up`), virtual display or controller with firmware 1.1.0 or later |
+| `/#/` | state, alarms with acknowledgement, values, live display with button, LED and buzzer |
+| `/#/pages`, `/#/pages/edit` | all display pages / order and visibility |
+| `/#/alarms`, `/#/alarms/edit` | alarm types with state / thresholds |
+| `/#/settings/…` | appearance and language, monitoring, power metering, display device, access, update |
 
-There is no login. Keep `Listen` on localhost and tunnel if needed:
+The old addresses `/einstellungen`, `/einrichten` and `/alarme` redirect.
+
+All data is under `/api/`. Without a session only `session`, `setup` and `login` answer, everything else returns 401. Every POST
+needs JSON and the page's own origin.
+
+### Password
+
+Chosen on first opening (only through an IP address, `localhost` or the host's own name). `auth.json` next to the config holds
+a PBKDF2-SHA256 hash and the key for signed cookies (30 days, survives a restart). Changing the password signs out all other
+devices. After failed attempts there is a short, growing delay. Forgotten:
+
+```sh
+/opt/pbsdisplay/pbsdisplay -reset-password
+```
+
+Works without a restart; the next visitor chooses a new password.
+
+### Update
+
+1. Opening the page checks GitHub at most once a day, the button checks immediately. Nothing about the server is sent.
+2. *Update* starts the embedded `install.sh` as its own systemd unit `pbsdisplay-update`, so it survives the restart.
+3. The installer downloads exactly this version, verifies SHA-256, saves the old version, replaces it and restarts the service.
+4. Not stable for 12 s → back to the previous version. Progress is in `update.json`, the log in `journalctl -u pbsdisplay-update`.
+5. Afterwards the new version updates the display firmware once, if a connected display reports an older one.
+
+After an installation by command or `deploy.sh`, the firmware is not touched; the page offers a button.
+
+### Tunnel
 
 ```sh
 ssh -N -L 8787:127.0.0.1:8787 root@<pbs-host>
@@ -120,19 +152,19 @@ ssh -N -L 8787:127.0.0.1:8787 root@<pbs-host>
 
 USB-CDC, 115200 baud raw, one JSON line per direction, every 2 s.
 
-Host → controller (max. 8000 bytes; if larger, trailing sub pages and then trailing main pages are dropped):
+Host → controller (max. 8000 bytes; if larger, failed-task and alarm sub pages are dropped first, then trailing pages):
 
 ```json
 [
   [["ALARME", "OK", "", "", []],
    ["SPEICHER", "2 Stores, max 61.3%", "ZFS 1 Pools ok", "", [["STORE backup", "61.3% belegt", "4.21 TiB frei", ""]]]],
   ["Backup vm/101 14.12 00:37:36"],
-  60, 60, 20, 1
+  60, 60, 20, 1, "de"
 ]
 ```
 
 Fields: pages `[title, line1, line2, line3, [sub pages]]`, active alarms, `IdleSeconds`, `AlarmSeconds`,
-`OfflineSeconds`, backup running (1/0). Texts are ASCII.
+`OfflineSeconds`, backup running (1/0), language (firmware 1.2.0 or later, older ones ignore it). Texts are ASCII.
 
 Controller → host:
 
@@ -159,10 +191,11 @@ curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/downl
 
 The installer downloads the latest release, verifies its SHA-256 checksum, installs to `/opt/pbsdisplay`, enables the
 systemd unit and starts it. If exactly one MicroPython controller is plugged in, a new installation uses it, otherwise
-the virtual display. Run the same command again to update; an existing `config.json` is kept.
+the virtual display. Running the command again updates; an existing `config.json` is kept. If the new version does not keep
+running for 12 seconds, the previous one is restored (`pbsdisplay.alt`, `config.json.alt`).
 
 - No curl: `wget -qO- <same URL> | sh`
-- Web page reachable from the LAN (no login!): append `-s -- --lan` to `sh`. Only for a new installation, later edit `Listen`.
+- Web page on the host only: append `-s -- --local` to `sh`. Only for a new installation, later edit `Listen`.
 - Without internet on the host: copy `pbsdisplay-linux-amd64.tar.gz` from the release there, unpack it and run `sh pbsdisplay/install.sh`.
 - Log: `journalctl -u pbsdisplay -f`
 
@@ -176,7 +209,7 @@ rm -r /opt/pbsdisplay
 
 ### Building it yourself
 
-Go ≥ 1.19, no cgo, Linux workstation:
+Go ≥ 1.24, no cgo, Linux workstation:
 
 ```sh
 sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.tar.gz
@@ -188,12 +221,12 @@ sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.t
 ## Versions
 
 App and firmware have separate versions. The app version (`service/main.go`) belongs to the service, the firmware version
-(`VERSION` in `firmware/main.py`) is reported by the controller itself. Both appear on the web page only. Raise the firmware version whenever `main.py` or `ui.py` changes, the setup page compares it with the
+(`VERSION` in `firmware/main.py`) is reported by the controller itself. Both appear on the web page only. Raise the firmware version whenever `main.py` or `ui.py` changes, the web page compares it with the
 firmware built into the service.
 
 ## Firmware
 
-The easy way is the web page `/einrichten`: it installs the hardware test or the firmware on a controller that already runs
+The easy way is the web page (*Settings → Display device*): it installs the hardware test or the firmware on a controller that already runs
 MicroPython. The files are built into the service. It stops the running program over USB, transfers the files, checks their
 SHA-256 on the board, restarts it and waits for the new program to answer. An unknown `main.py` is never overwritten.
 
@@ -243,4 +276,5 @@ start the service again and check reconnection. Do not pull real disks for testi
 
 `-demo` uses made-up data (two datastores, a pool with a running scrub, three disks, a bond of two NICs,
 a Shelly plug) and the virtual display. After one minute a backup fails to show the alarm flow.
-Settings changes stay in memory and are not written to the file.
+Settings changes stay in memory and are not written to the file. An update is only simulated. `-demo-setup` does the same, but
+starts with the first-run setup and requires signing in.

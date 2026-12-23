@@ -2,10 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -20,7 +20,7 @@ func hwmonTemps() (ram, nic []Sensor) {
 		}
 		switch {
 		case name == "spd5118" || name == "jc42":
-			ram = append(ram, Sensor{fmt.Sprintf("Modul %d", len(ram)+1), v})
+			ram = append(ram, Sensor{strconv.Itoa(len(ram) + 1), v})
 		default:
 			dev, e := filepath.EvalSymlinks(p + "/device")
 			if e != nil {

@@ -7,18 +7,22 @@ A Go service on the PBS host collects system, ZFS, SMART, network and backup-tas
 and sends ready-made screen pages to the controller. The controller handles the menu, alarms and
 acknowledgement on its own, so it keeps alarming even if the host freezes.
 
-The same service ships a web page with a **virtual display** that behaves exactly like the hardware, so
-the whole thing is usable (and testable) without building anything.
+The same service ships a **web app** for phone and desktop: state of the server at a glance, live display with button,
+pages sorted by drag and drop, settings with short explanations, light and dark mode, German and English, password and
+updates by one click. Its **virtual display** behaves exactly like the hardware, so the whole thing is usable without
+building anything.
 
 > **Status:** the service runs in production on one PBS, and the first device has been built (photo, running demo data).
 > Print the front and snap test pieces before the full V6 enclosure kit.
-> The user interface is German (`ALARME`, `SPEICHER`, …).
+> Web page, alarms and OLED speak German or English, switchable on the web page. The pictures of the OLED below show German.
 
 ![Finished device with OLED and illuminated button](docs/images/device/overview.jpeg)
 
-![Web page with the virtual display](docs/images/web/status.png)
+![Overview on the web page](docs/images/web/overview.png)
 
 ## What it shows
+
+Order and visibility of all pages except the first can be changed on the web page. Hidden pages are still monitored.
 
 | Page | Content | Sub pages (hold 1 s) |
 |---|---|---|
@@ -65,14 +69,16 @@ On the Proxmox Backup Server (amd64) as root:
 curl -fsSL https://github.com/dirdante2/pbs-status-display/releases/latest/download/install.sh | sh
 ```
 
-That is all: it installs the ready-made binary, starts the service and prints the address of the web page. No hardware
-is needed, without a controller the virtual display is used. Run the same command again to update.
+That is all: it installs the ready-made binary, starts the service and prints the address of the web page. **Open it right
+away and choose a password**, then the page guides you through the setup. No hardware is needed, without a controller the
+virtual display is used. Later updates are installed on the web page (*Settings → Update and info*), the display firmware
+included. Coming from 0.3.0 or older, run the command above once more.
 
 **Build the device:** follow the [build guide](docs/build.md). Hardware test and firmware are installed from the web page
-`/einrichten`. Print files and firmware are attached to the
+(*Settings → Display device*). Print files and firmware are attached to the
 [latest release](https://github.com/dirdante2/pbs-status-display/releases/latest).
 
-**Just look at it** with made-up data (any OS with Go ≥ 1.19), then open http://127.0.0.1:8787:
+**Just look at it** with made-up data (any OS with Go ≥ 1.24), then open http://127.0.0.1:8787:
 
 ```sh
 cd service && go run . -demo
@@ -81,7 +87,7 @@ cd service && go run . -demo
 ## Documentation
 
 - [Build guide](docs/build.md) – from parts to running device, step by step
-- [Software](docs/software.md) – operation, alarm flow, configuration, web pages, USB protocol, firmware, tests
+- [Software](docs/software.md) – operation, alarm flow, configuration, web page, updates, USB protocol, firmware, tests
 - [Wiring](docs/wiring.md) – pin assignment, buzzer and LED driver stages, checks before power-up
 - [Bill of materials](docs/bom.md)
 - [Enclosure](docs/hardware.md) – V6 bay and panel drawings, STL kits, test pieces and 3D views
@@ -90,7 +96,7 @@ cd service && go run . -demo
 
 | Folder | Content |
 |---|---|
-| `service/` | Go service, web pages, installer |
+| `service/` | Go service, web page (`web/`), installer |
 | `firmware/` | MicroPython firmware, `hardware-test/` for a new board |
 | `hardware/` | print files for both enclosures, wiring diagram generator |
 | `docs/` | documentation and images |
@@ -98,14 +104,15 @@ cd service && go run . -demo
 
 ## Screenshots
 
-| Settings | Alarm types and thresholds | Mobile |
+| Arrange pages | Alarm | Mobile, dark |
 |---|---|---|
-| ![Settings](docs/images/web/settings.png) | ![Alarms](docs/images/web/alarms.png) | ![Mobile](docs/images/web/mobile.png) |
+| ![Arrange pages](docs/images/web/arrange.png) | ![Alarm](docs/images/web/alarm.png) | ![Mobile](docs/images/web/mobile.png) |
 
 ## Security
 
-The web page has no login. Anyone who can reach it can press the virtual button and change settings.
-Keep `Listen` on `127.0.0.1:8787` (default) and use an SSH tunnel, or only open it in a trusted LAN.
+The web page is protected by one password, chosen when it is opened for the first time. The connection is plain HTTP, so
+use it in a trusted LAN only and never expose it to the internet. To limit it to the host itself, install with `--local`
+(or set `Listen` to `127.0.0.1:8787`) and use an SSH tunnel. Forgotten password: `/opt/pbsdisplay/pbsdisplay -reset-password`.
 
 ## License
 

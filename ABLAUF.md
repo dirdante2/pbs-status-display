@@ -4,7 +4,7 @@
 1. Dienst liest /proc, hwmon, RAPL, Netz → Seiten + Alarme
 2. JSON-Zeile an Device (USB-CDC) oder an das virtuelle Display im Dienst
 3. Controller prüft Paket, aktualisiert Alarme, antwortet mit Zustand (Anzeige, Summer, LED, Quittierung)
-4. Dienst speichert Antwort → Webansicht /status
+4. Dienst speichert Antwort → Webansicht /api/status
 5. Ohne Antwort 2,5 s → Verbindung neu aufbauen
 
 ## Langsame Prüfung (rund 1/min)
@@ -27,21 +27,21 @@
 5. Schonfrist 5 min nach Controller-Start und nach `"bye"` (Dienst-Stopp/Reboot)
 
 ## Virtuelles Display
-1. Webseite sendet Knopf down/up an POST /key
+1. Webseite sendet Knopf down/up an POST /api/key
 2. Dienst misst Druckdauer ab Eingang, 1 s Halten = lang, Logik wie Firmware
-3. Webseite holt alle 200 ms GET /display (Zeilen, LED, Summer)
+3. Webseite holt alle 200 ms GET /api/display (Zeilen, LED, Summer)
 
 ## Webseite mit echtem Controller (Firmware ab 1.1.0)
-1. Webseite offen → Dienst fragt alle 0,4 s `"?"` → Antwort mit Zeilen, LED, Summer → GET /display
-2. Knopf im Web → POST /key → Dienst sendet `"short"` oder `"long"` (1 s) → Firmware wie echter Knopf → sofort Antwort
+1. Webseite offen → Dienst fragt alle 0,4 s `"?"` → Antwort mit Zeilen, LED, Summer → GET /api/display
+2. Knopf im Web → POST /api/key → Dienst sendet `"short"` oder `"long"` (1 s) → Firmware wie echter Knopf → sofort Antwort
 
 ## Einstellungen
-1. GET /config → aktuelle Werte + Auswahl (Laufwerke, Pools, serielle Geräte)
-2. POST /config → prüfen → atomar in config.json → sofort aktiv
+1. GET /api/config → aktuelle Werte + Auswahl (Laufwerke, Pools, serielle Geräte)
+2. POST /api/config (nur die Felder der Ansicht) → prüfen → atomar in config.json → sofort aktiv, langsame Prüfung wird angestoßen
 3. Gerätewechsel → Verbindung (virtuell/USB) baut neu auf
 
-## Controller einrichten (/einrichten)
-1. POST /controller {Device, Action: test|firmware} → Anzeige gibt USB-Anschluss frei
+## Display einrichten (Einstellungen → Display-Gerät)
+1. POST /api/device {Device, Action: test|firmware} → Anzeige gibt USB-Anschluss frei
 2. Strg-C → Raw-REPL → Watchdog füttern, Summer/LED aus, Board und vorhandenes main.py prüfen (fremdes → Abbruch)
 3. Dateien als .tmp übertragen → SHA256 und Syntax auf dem Board prüfen → umbenennen
 4. Neustart → warten, bis Test bzw. Firmware mit passender Version antwortet
@@ -52,6 +52,23 @@
 2. Seitenmeldung des Gerätetests → nur mitlesen, nichts senden
 3. MicroPython-Prompt → „Controller ohne Firmware“
 4. 12 s nichts → alte Firmware vor 1.0.0 → normale Pakete
+
+## Anmeldung
+1. Erstes Öffnen → Sprache und Passwort → POST /api/setup → auth.json (Hash, Schlüssel), Cookie
+2. POST /api/login → Hash prüfen, Fehlversuche verzögern → signiertes Cookie, 30 Tage
+3. Jeder Aufruf unter /api/ → Cookie prüfen, bei POST zusätzlich Origin → sonst 401/403
+4. `pbsdisplay -reset-password` → auth.json weg → nächster Besucher legt neu fest
+
+## Seiten ordnen
+1. GET /api/pages → alle Seiten samt ausgeblendeten
+2. Ziehen/Schalter im Browser → POST /api/pages {Order, Hidden} → mit Gemerktem mischen → config.json
+3. `arrange()` bei jedem Paket → OLED und Web binnen 2 s
+
+## Update per Klick
+1. GitHub `releases/latest` (höchstens täglich oder per Knopf) → Vergleich
+2. POST /api/update/install → systemd-run `pbsdisplay-update` → eingebettetes `install.sh --from-app --version X.Y.Z`
+3. Laden → SHA256 → sichern → ersetzen → Neustart → 12 s stabil, sonst zurück; Stand in update.json
+4. Neue Version startet → Display verbunden und Firmware älter → einmal Firmware aufspielen
 
 ## Deploy
 1. `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket

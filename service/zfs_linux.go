@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -58,31 +57,27 @@ type scanStats struct {
 	ScrubSpentPaused, Errors               int64
 }
 
-// scanText: nur ein laufender Scrub/Resilver mit % und Restzeit, sonst leer.
-func scanText(s scanStats, now time.Time) string {
+// scan: nur ein laufender Scrub/Resilver mit % und Restzeit, sonst nil.
+func scan(s scanStats, now time.Time) *Scan {
 	if s.State != "SCANNING" {
-		return ""
+		return nil
 	}
-	name := map[string]string{"SCRUB": "SCRUB", "RESILVER": "RESILVER", "ERRORSCRUB": "FEHLER-SCRUB"}[s.Function]
-	if name == "" {
-		name = s.Function
-	}
+	r := &Scan{Name: s.Function, Pct: -1, Rest: -1}
 	total := s.ToExamine - s.Skipped
 	if total <= 0 {
-		return name + " laeuft"
+		return r
 	}
-	t := name + fmt.Sprintf(" %.1f%%", 100*float64(s.Issued)/float64(total))
-	el := now.Unix() - s.PassStart - s.ScrubSpentPaused
-	if el > 0 && s.IssuedBytesPerScan > 0 {
-		rest := time.Duration(float64(total-s.Issued)/(float64(s.IssuedBytesPerScan)/float64(el))) * time.Second
-		t += fmt.Sprintf(" noch %dh%02dm", int(rest.Hours()), int(rest.Minutes())%60)
+	r.Pct = 100 * float64(s.Issued) / float64(total)
+	if el := now.Unix() - s.PassStart - s.ScrubSpentPaused; el > 0 && s.IssuedBytesPerScan > 0 {
+		r.Rest = int64(float64(total-s.Issued) / (float64(s.IssuedBytesPerScan) / float64(el)))
 	}
-	return t
+	return r
 }
 
 type poolState struct {
-	Scan, Errors string
-	Bad          bool // Lese-, Schreib-, Prüfsummen- oder Datenfehler > 0
+	Scan   *Scan
+	Errors *PoolErrors
+	Bad    bool // Lese-, Schreib-, Prüfsummen- oder Datenfehler > 0
 }
 
 // poolScans liest `zpool status -jp --json-int`: laufender Scan und aktuelle Fehlerzähler.
@@ -120,14 +115,11 @@ func poolScans() (map[string]poolState, error) {
 	for name, p := range d.Pools {
 		st := poolState{}
 		if x := p.Scan; x != nil {
-			st.Scan = scanText(scanStats{x.Function, x.State, x.StartTime, x.EndTime, x.ToExamine, x.Skipped, x.Issued, x.IssuedBytesPerScan, x.PassStart, x.ScrubSpentPaused, x.Errors}, time.Now())
+			st.Scan = scan(scanStats{x.Function, x.State, x.StartTime, x.EndTime, x.ToExamine, x.Skipped, x.Issued, x.IssuedBytesPerScan, x.PassStart, x.ScrubSpentPaused, x.Errors}, time.Now())
 		}
 		if v, ok := p.Vdevs[name]; ok {
-			st.Errors = fmt.Sprintf("Fehler Lese %d Schr %d Pruef %d", v.Read, v.Write, v.Sum)
+			st.Errors = &PoolErrors{v.Read, v.Write, v.Sum, p.ErrorCount}
 			st.Bad = v.Read+v.Write+v.Sum+p.ErrorCount > 0
-			if p.ErrorCount > 0 {
-				st.Errors = fmt.Sprintf("Fehler L%d S%d P%d Daten %d", v.Read, v.Write, v.Sum, p.ErrorCount)
-			}
 		}
 		r[name] = st
 	}

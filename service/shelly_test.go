@@ -31,12 +31,14 @@ func TestShellyChannels(t *testing.T) {
 		t.Fatal(l, e)
 	}
 	code = 401
-	if _, e = shellyChannels(s.URL); e == nil || !strings.Contains(e.Error(), "Passwort") {
+	if _, e = shellyChannels(s.URL); e == nil || !strings.Contains(e.Error(), "shelly_password") {
 		t.Fatal(e)
 	}
+	demoMode = true
+	defer func() { demoMode = false }()
 	for _, u := range []string{"", "file:///etc/passwd", "http://192.0.2.1/pfad"} {
 		w := httptest.NewRecorder()
-		serve(w, httptest.NewRequest("GET", "/shelly?url="+url.QueryEscape(u), nil))
+		handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/shelly?url="+url.QueryEscape(u), nil))
 		if w.Code != 400 {
 			t.Fatal(u, w.Code)
 		}

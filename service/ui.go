@@ -18,6 +18,7 @@ type UI struct {
 	Armed              bool
 	IdleMs, DurationMs int64
 	Held               bool
+	Lang               string // Sprache der Hinweise, leer = de
 }
 
 // VMenu ist eine Hauptseite, wie sie im Paket ankommt: [titel, z1, z2, z3] + Unterseiten.
@@ -205,14 +206,14 @@ func (u *UI) lines(now, elapsed int64, m []VMenu, lost bool) []string {
 		if end > len(name) {
 			end = len(name)
 		}
-		hint := "1: Anzeigen"
+		hint := tr(u.Lang, "1: Anzeigen")
 		if u.Armed {
-			hint = "2: Quittieren"
+			hint = tr(u.Lang, "2: Quittieren")
 		}
 		return []string{u.head("ALARM", fmt.Sprintf("%d/%d", pos+1, len(issues))), name[start:end], "", hint}
 	}
 	if lost {
-		return []string{u.head("PBS OFFLINE", ""), "Daten veraltet", "", ""}
+		return []string{u.head("PBS OFFLINE", ""), tr(u.Lang, "Daten veraltet"), "", ""}
 	}
 	v := m[u.Page]
 	if u.Sub >= 0 {

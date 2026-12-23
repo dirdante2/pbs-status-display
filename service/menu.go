@@ -5,23 +5,40 @@ import (
 	"strings"
 )
 
-// Messwerte, aus denen das Menü gebaut wird. Fehlende Werte bleiben "--".
+// Messwerte für Display und Webseite. Fehlende Werte bleiben "--" bzw. 0 oder -1, je Feld beschrieben.
 type Store struct {
 	Name    string
 	Pct     float64
-	Free    string
+	Free    float64 // Byte
 	Missing bool
 }
-type Pool struct{ Name, Health, Cap, Scan, Errors string }
-type Disk struct{ ID, Health, Temp string }
+
+// Zustände, die der Dienst selbst vergibt; übersetzt wird erst bei der Anzeige.
+const (
+	missing    = "MISSING"
+	diskFailed = "FAILED"
+)
+
+type Pool struct {
+	Name, Health, Cap string // Health: Zustand aus zpool oder missing
+	Scan              *Scan  // nur laufender Scrub oder Resilver
+	Errors            *PoolErrors
+}
+type PoolErrors struct{ Read, Write, Sum, Data int64 }
+type Scan struct {
+	Name string  // SCRUB, RESILVER, ERRORSCRUB
+	Pct  float64 // <0 = unbekannt
+	Rest int64   // Restzeit in Sekunden, <0 = unbekannt
+}
+type Disk struct{ ID, Health, Temp string } // Health: OK, diskFailed, missing, "--" oder Stromsparzustand
 type NIC struct {
 	Name, Speed, Master, In, Out, Temp string
-	Up                                 bool
+	Up, Half                           bool
 	RX, TX                             float64 // Byte seit Systemstart, <0 = nicht lesbar
 }
 type TaskSum struct {
 	Running, Done, Fail int
-	Failed              []string
+	Failed              []string // "Backup …" oder "Verify …", in beiden Sprachen gleich
 }
 type Facts struct {
 	CPU, Temp, Power, RAM, Iface, IP, In, Out, Up string
@@ -40,7 +57,7 @@ type Facts struct {
 	SlowDone                                      bool
 }
 
-// Sensor ist eine Temperatur aus hwmon (RAM-Module, Netzwerkkarten).
+// Sensor ist eine Temperatur aus hwmon (RAM-Modul mit Nummer, Netzwerkkarte mit Namen).
 type Sensor struct {
 	Name string
 	C    float64
@@ -52,8 +69,10 @@ type ShellyValue struct {
 	OK       bool
 }
 
-// Page ist eine Bildschirmseite: Titel in der Kopfzeile, drei Zeilen Inhalt.
+// Page ist eine Bildschirmseite: Titel in der Kopfzeile, drei Zeilen Inhalt. Die ID ist sprachneutral und bleibt
+// über Neustarts gleich, daran hängen Reihenfolge und Sichtbarkeit.
 type Page struct {
+	ID    string
 	Title string
 	Lines []string
 }
@@ -64,11 +83,11 @@ type Menu struct {
 	Sub []Page
 }
 
-func pg(title string, lines ...string) Page {
+func pg(id, title string, lines ...string) Page {
 	for len(lines) < 3 {
 		lines = append(lines, "")
 	}
-	return Page{title, lines[:3]}
+	return Page{id, title, lines[:3]}
 }
 
 func dash(v string) string {
@@ -78,114 +97,160 @@ func dash(v string) string {
 	return v
 }
 
-func buildMenu(f Facts, alarms []string) []Menu {
+// health übersetzt nur die Zustände des Dienstes, die von ZFS und SMART bleiben.
+func health(lang, h string) string {
+	switch h {
+	case missing:
+		return tr(lang, "FEHLT")
+	case diskFailed:
+		return tr(lang, "FEHLER")
+	}
+	return h
+}
+
+func (s *Scan) text(lang string) string {
+	if s == nil {
+		return ""
+	}
+	name := s.Name
+	if name == "ERRORSCRUB" {
+		name = tr(lang, "FEHLER-SCRUB")
+	}
+	if s.Pct < 0 {
+		return trf(lang, "%s laeuft", name)
+	}
+	name += fmt.Sprintf(" %.1f%%", s.Pct)
+	if s.Rest < 0 {
+		return name
+	}
+	return trf(lang, "%s noch %dh%02dm", name, s.Rest/3600, s.Rest/60%60)
+}
+
+func (e *PoolErrors) text(lang string) string {
+	switch {
+	case e == nil:
+		return "--"
+	case e.Data > 0:
+		return trf(lang, "Fehler L%d S%d P%d Daten %d", e.Read, e.Write, e.Sum, e.Data)
+	}
+	return trf(lang, "Fehler Lese %d Schr %d Pruef %d", e.Read, e.Write, e.Sum)
+}
+
+// buildMenu baut alle Seiten in normaler Reihenfolge; Sortieren und Ausblenden übernimmt arrange().
+func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
+	t := func(de string) string { return tr(lang, de) }
+	tf := func(de string, a ...interface{}) string { return trf(lang, de, a...) }
 	var m []Menu
 	// Alarme immer zuerst: Startseite des Displays
-	al := Menu{Page: pg("ALARME", "OK")}
+	al := Menu{Page: pg("alarme", t("ALARME"), "OK")}
 	if len(alarms) > 0 {
 		var sub []Page
 		for i, a := range alarms {
-			sub = append(sub, pg(fmt.Sprintf("ALARM %d/%d", i+1, len(alarms)), a))
+			sub = append(sub, pg(fmt.Sprintf("alarme/%d", i+1), tf("ALARM %d/%d", i+1, len(alarms)), a.text(lang)))
 		}
-		al = Menu{pg("ALARME", fmt.Sprintf("%d aktiv", len(alarms)), alarms[0]), sub}
+		al = Menu{pg("alarme", t("ALARME"), tf("%d aktiv", len(alarms)), alarms[0].text(lang)), sub}
 	}
 	m = append(m, al)
 	ramT := "--"
-	for _, t := range f.RAMTemp {
-		ramT = fmt.Sprintf("%.0fC", t.C)
+	for _, x := range f.RAMTemp {
+		ramT = fmt.Sprintf("%.0fC", x.C)
 	}
-	server, strom := "CPU-Paket "+dash(f.Power), pg("STROM", "Server: keine Shelly", "CPU-Paket "+dash(f.Power))
+	pack := t("CPU-Paket ") + dash(f.Power)
+	const power = "uebersicht/strom"
+	server, strom := pack, pg(power, t("STROM"), t("Server: keine Shelly"), pack)
 	if f.Shelly != nil {
 		if f.Shelly.OK {
 			server = fmt.Sprintf("Server %.1fW  CPU %s", f.Shelly.W, dash(f.Power))
-			strom = pg("STROM", fmt.Sprintf("Server %.1f W (Shelly)", f.Shelly.W), fmt.Sprintf("Energie %.1f kWh  %.0f V", f.Shelly.Wh/1000, f.Shelly.V), "CPU-Paket "+dash(f.Power))
+			strom = pg(power, t("STROM"), fmt.Sprintf("Server %.1f W (Shelly)", f.Shelly.W), tf("Energie %.1f kWh  %.0f V", f.Shelly.Wh/1000, f.Shelly.V), pack)
 		} else {
 			server = "Server --W  CPU " + dash(f.Power)
-			strom = pg("STROM", "Shelly nicht erreichbar", "CPU-Paket "+dash(f.Power))
+			strom = pg(power, t("STROM"), t("Shelly nicht erreichbar"), pack)
 		}
 	}
-	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+count(f.Cores)+"C/"+count(f.Threads)+"T "+ghz(f.ClockMax)+"GHz  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
-		pg("CPU", "Last "+dash(f.CPU)+"  "+count(f.Cores)+" Kerne/"+count(f.Threads)+" Threads",
-			"Takt "+ghz(f.Clock)+" von "+ghz(f.ClockMax)+" GHz", "Temperatur "+dash(f.Temp)+"  Paket "+dash(f.Power)),
+	m = append(m, Menu{pg("uebersicht", t("UEBERSICHT"), "CPU "+dash(f.CPU)+"  "+count(f.Cores)+"C/"+count(f.Threads)+"T "+ghz(f.ClockMax)+"GHz  "+dash(f.Temp), ramLine(f, ramT, lang), server), []Page{
+		pg("uebersicht/cpu", "CPU", tf("Last %s  %s Kerne/%s Threads", dash(f.CPU), count(f.Cores), count(f.Threads)),
+			tf("Takt %s von %s GHz", ghz(f.Clock), ghz(f.ClockMax)), tf("Temperatur %s  Paket %s", dash(f.Temp), dash(f.Power))),
 		strom,
-		pg("ARBEITSSPEICHER", "RAM "+dash(f.RAM)+": "+size(f.RAMUsed)+" von "+size(f.RAMTotal), "ZFS-ARC "+size(f.ARCSize)+", max "+size(f.ARCMax), "Temperatur "+ramT),
-		pg("HOST", "IPv4 "+dash(f.IP), "Laufzeit "+dash(f.Up)),
+		pg("uebersicht/ram", t("ARBEITSSPEICHER"), tf("RAM %s: %s von %s", dash(f.RAM), size(f.RAMUsed), size(f.RAMTotal)), "ZFS-ARC "+size(f.ARCSize)+", max "+size(f.ARCMax), t("Temperatur ")+ramT),
+		pg("uebersicht/host", "HOST", "IPv4 "+dash(f.IP), t("Laufzeit ")+dash(f.Up)),
 	}})
 
-	pending := "Pruefung laeuft"
-	store := Menu{Page: pg("SPEICHER", pending)}
+	pending := t("Pruefung laeuft")
+	store := Menu{Page: pg("speicher", t("SPEICHER"), pending)}
 	if f.SlowDone {
-		worst, missing := -1.0, 0
+		worst, gone := -1.0, 0
 		var sub []Page
 		root := ""
 		if f.Root != nil {
-			sub = append(sub, pg("SYSTEM /", fmt.Sprintf("%.1f%% belegt", f.Root.Pct), f.Root.Free))
+			sub = append(sub, pg("speicher/system", "SYSTEM /", tf("%.1f%% belegt", f.Root.Pct), tf("%.1f GiB frei", f.Root.Free/(1<<30))))
 			root = fmt.Sprintf("  / %.0f%%", f.Root.Pct)
 		}
 		for _, s := range f.Stores {
+			id := "speicher/store:" + s.Name
 			if s.Missing {
-				missing++
-				sub = append(sub, pg("STORE "+s.Name, "FEHLT"))
+				gone++
+				sub = append(sub, pg(id, "STORE "+s.Name, t("FEHLT")))
 				continue
 			}
 			if s.Pct > worst {
 				worst = s.Pct
 			}
-			sub = append(sub, pg("STORE "+s.Name, fmt.Sprintf("%.1f%% belegt", s.Pct), s.Free))
+			sub = append(sub, pg(id, "STORE "+s.Name, tf("%.1f%% belegt", s.Pct), tf("%.2f TiB frei", s.Free/(1<<40))))
 		}
 		bad := []string{}
 		scan := ""
 		for _, p := range f.Pools {
+			id := "speicher/pool:" + p.Name
 			// Zeile 1 Zustand + Rate, Zeile 2 Fehler, Zeile 3 nur bei laufendem Scrub/Resilver
-			if p.Health == "FEHLT" {
-				sub = append(sub, pg("ZFS "+p.Name, p.Health))
+			if p.Health == missing {
+				sub = append(sub, pg(id, "ZFS "+p.Name, health(lang, p.Health)))
 			} else {
-				io := "L/S --"
+				io := t("L/S --")
 				if r, ok := f.PoolIO[p.Name]; ok {
-					io = fmt.Sprintf("L %.1f  S %.1f MB/s", r[0]/1e6, r[1]/1e6)
+					io = tf("L %.1f  S %.1f MB/s", r[0]/1e6, r[1]/1e6)
 				}
-				sub = append(sub, pg("ZFS "+p.Name+" "+p.Cap, p.Health+"  "+io, dash(p.Errors), p.Scan))
+				sub = append(sub, pg(id, "ZFS "+p.Name+" "+p.Cap, p.Health+"  "+io, p.Errors.text(lang), p.Scan.text(lang)))
 			}
 			if p.Health != "ONLINE" {
-				bad = append(bad, p.Name+" "+p.Health)
+				bad = append(bad, p.Name+" "+health(lang, p.Health))
 			}
-			if strings.Contains(p.Scan, "%") {
-				scan = p.Name + " " + p.Scan
+			if p.Scan != nil && p.Scan.Pct >= 0 {
+				scan = p.Name + " " + p.Scan.text(lang)
 			}
 		}
-		l1 := "Stores: keine lesbar"
+		l1 := t("Stores: keine lesbar")
 		if len(f.Stores) > 0 {
-			l1 = fmt.Sprintf("%d Stores, max %.1f%%", len(f.Stores), worst)
-			if missing > 0 {
-				l1 = fmt.Sprintf("%d Stores, %d fehlt", len(f.Stores), missing)
+			l1 = tf("%d Stores, max %.1f%%", len(f.Stores), worst)
+			if gone > 0 {
+				l1 = tf("%d Stores, %d fehlt", len(f.Stores), gone)
 			}
 		}
 		l1 += root
-		l2 := fmt.Sprintf("ZFS %d Pools ok", len(f.Pools)-len(bad))
+		l2 := tf("ZFS %d Pools ok", len(f.Pools)-len(bad))
 		l3 := scan
 		if len(bad) > 0 {
 			l3 = strings.Join(bad, ", ")
 		}
-		store = Menu{pg("SPEICHER", l1, l2, l3), sub}
+		store = Menu{pg("speicher", t("SPEICHER"), l1, l2, l3), sub}
 	}
 	m = append(m, store)
 
-	backup := Menu{Page: pg("BACKUPS", pending)}
+	backup := Menu{Page: pg("backups", t("BACKUPS"), pending)}
 	if f.SlowDone {
 		if f.Tasks == nil {
-			backup = Menu{Page: pg("BACKUPS", "Tasks nicht lesbar")}
+			backup = Menu{Page: pg("backups", t("BACKUPS"), t("Tasks nicht lesbar"))}
 		} else {
-			t := f.Tasks
+			x := f.Tasks
 			var sub []Page
-			for i, x := range t.Failed {
-				sub = append(sub, pg(fmt.Sprintf("FEHLER %d/%d", i+1, len(t.Failed)), x))
+			for i, v := range x.Failed {
+				sub = append(sub, pg(fmt.Sprintf("backups/%d", i+1), tf("FEHLER %d/%d", i+1, len(x.Failed)), v))
 			}
-			backup = Menu{pg("BACKUPS", fmt.Sprintf("Aktiv %d  OK %d", t.Running, t.Done), fmt.Sprintf("Fehler %d (Backup+Verify)", t.Fail)), sub}
+			backup = Menu{pg("backups", t("BACKUPS"), tf("Aktiv %d  OK %d", x.Running, x.Done), tf("Fehler %d (Backup+Verify)", x.Fail)), sub}
 		}
 	}
 	m = append(m, backup)
 
-	disk := Menu{Page: pg("DATENTRAEGER", pending)}
+	disk := Menu{Page: pg("datentraeger", t("DATENTRAEGER"), pending)}
 	if f.SlowDone {
 		ok, hot := 0, "--"
 		max := -1
@@ -194,16 +259,16 @@ func buildMenu(f Facts, alarms []string) []Menu {
 			if d.Health == "OK" {
 				ok++
 			}
-			var t int
-			if _, e := fmt.Sscanf(d.Temp, "%dC", &t); e == nil && t > max {
-				max, hot = t, d.Temp
+			var c int
+			if _, e := fmt.Sscanf(d.Temp, "%dC", &c); e == nil && c > max {
+				max, hot = c, d.Temp
 			}
-			sub = append(sub, pg("DISK", strings.TrimPrefix(d.ID, "ata-"), "SMART "+d.Health, "Temperatur "+d.Temp))
+			sub = append(sub, pg("datentraeger/"+d.ID, "DISK", strings.TrimPrefix(d.ID, "ata-"), "SMART "+health(lang, d.Health), t("Temperatur ")+d.Temp))
 		}
 		if len(f.Disks) == 0 {
-			disk = Menu{Page: pg("DATENTRAEGER", "Keine Disks konfiguriert")}
+			disk = Menu{Page: pg("datentraeger", t("DATENTRAEGER"), t("Keine Disks konfiguriert"))}
 		} else {
-			disk = Menu{pg("DATENTRAEGER", fmt.Sprintf("%d Disks, SMART OK %d", len(f.Disks), ok), "max. Temperatur "+hot), sub}
+			disk = Menu{pg("datentraeger", t("DATENTRAEGER"), tf("%d Disks, SMART OK %d", len(f.Disks), ok), t("max. Temperatur ")+hot), sub}
 		}
 	}
 	m = append(m, disk)
@@ -214,14 +279,17 @@ func buildMenu(f Facts, alarms []string) []Menu {
 		if x.Master != "" {
 			title += " (" + x.Master + ")"
 		}
-		link := "KEIN LINK"
+		link := t("KEIN LINK")
 		if x.Up {
-			link = "AKTIV " + dash(x.Speed)
+			link = t("AKTIV ") + dash(x.Speed)
+			if x.Half {
+				link = tf("%s halb", link)
+			}
 		}
-		nics = append(nics, pg(title, fmt.Sprintf("%-*s%s", 32-len(x.Temp), link, x.Temp), // Temperatur rechtsbündig, 32 Zeichen je Zeile
+		nics = append(nics, pg("netz/"+x.Name, title, fmt.Sprintf("%-*s%s", width-len(x.Temp), link, x.Temp), // Temperatur rechtsbündig
 			"IN "+x.In+"  OUT "+x.Out+" Mb/s", "IN "+traffic(x.RX)+"  OUT "+traffic(x.TX)))
 	}
-	m = append(m, Menu{pg("NETZ GESAMT", "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
+	m = append(m, Menu{pg("netz", t("NETZ GESAMT"), "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 
 	return m
 }
@@ -266,13 +334,13 @@ func size(b float64) string {
 
 // ramLine: RAM-Zeile der Übersicht, höchstens 32 Zeichen. Ohne Sensor entfällt die Temperatur
 // (die Unterseite zeigt dann "--").
-func ramLine(f Facts, temp string) string {
+func ramLine(f Facts, temp, lang string) string {
 	arc := strings.NewReplacer(" GiB", "G", " MiB", "M").Replace(size(f.ARCSize))
 	total := "--"
 	if f.RAMTotal > 0 {
 		total = fmt.Sprintf("%.0fG", f.RAMTotal/(1<<30))
 	}
-	l := "RAM " + dash(f.RAM) + " von " + total
+	l := "RAM " + dash(f.RAM) + tr(lang, " von ") + total
 	if temp != "--" {
 		l += "  " + temp
 	}

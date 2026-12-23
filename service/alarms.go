@@ -1,79 +1,165 @@
 package main
 
 import (
-	_ "embed"
-	"encoding/json"
-	"net/http"
 	"reflect"
+	"sort"
 	"strings"
 )
 
-//go:embed alarms.html
-var alarmsHTML []byte
-
-// AlarmDef beschreibt eine Alarmart: Auslöser, Schwelle (Config-Feld) und Erkennung über den Textanfang.
-type AlarmDef struct {
-	Name, Trigger, Field, Unit string
-	Min, Max                   int
-	Prefixes                   []string
+// Alarm ist sprachneutral. Den Text dazu bildet text() für das Display; dort ist der Text zugleich die Kennung
+// des Alarms, die deutschen Texte müssen deshalb gleich bleiben (sonst meldet das Display sie als neu).
+type Alarm struct {
+	Code string
+	Arg  string `json:",omitempty"`
 }
 
-var catalog = []AlarmDef{
-	{"CPU-Temperatur", "heißester Kern (coretemp) erreicht die Schwelle", "CPUAlarmC", "°C", 30, 120, []string{"CPU Temperatur"}},
-	{"Arbeitsspeicher voll", "RAM-Belegung ohne ZFS-ARC-Puffer erreicht die Schwelle", "RAMPercent", "%", 1, 100, []string{"RAM voll"}},
-	{"Systemplatte / voll", "Belegung von / erreicht die Schwelle", "RootFullPercent", "%", 1, 100, []string{"System / voll"}},
-	{"Datastore voll", "Belegung eines PBS-Datastores erreicht die Schwelle", "FullPercent", "%", 1, 100, []string{"Store voll "}},
-	{"Datastore fehlt", "Pfad eines PBS-Datastores nicht lesbar", "", "", 0, 0, []string{"Store fehlt "}},
-	{"ZFS-Pool voll", "Kapazität eines Pools (zpool list) erreicht die Schwelle", "PoolFullPercent", "%", 1, 100, []string{"ZFS voll "}},
-	{"ZFS-Pool nicht ONLINE", "Zustand DEGRADED, FAULTED, SUSPENDED, UNAVAIL …", "", "", 0, 0, []string{"ZFS Zustand "}},
-	{"ZFS-Fehler", "Lese-, Schreib-, Prüfsummen- oder Datenfehler größer 0", "", "", 0, 0, []string{"ZFS Fehler "}},
-	{"Erwarteter Pool fehlt", "Pool aus den Einstellungen ist nicht importiert", "", "", 0, 0, []string{"Pool fehlt "}},
-	{"Laufwerk fehlt", "erwartetes Laufwerk ist nicht vorhanden", "", "", 0, 0, []string{"Disk fehlt "}},
-	{"SMART-Fehler", "SMART-Gesamtstatus nicht bestanden", "", "", 0, 0, []string{"SMART "}},
-	{"Laufwerk zu heiß", "Laufwerkstemperatur erreicht die Schwelle", "DiskAlarmC", "°C", 20, 90, []string{"Disk heiss "}},
-	{"Backup/Verify fehlgeschlagen", "abgeschlossener Task mit Status ungleich OK im Zeitraum, bis quittiert (bis Neustart)", "TaskHours", "h", 1, 8760, []string{"Backup ", "Verify "}},
-	{"RAM zu heiß", "Temperatur eines RAM-Moduls (SPD-Sensor) erreicht die Schwelle", "RAMTempC", "°C", 30, 100, []string{"RAM heiss "}},
-	{"Netzwerkkarte ohne Link", "überwachte Netzwerkkarte hat keine Verbindung (Kabel, Switch)", "", "", 0, 0, []string{"Netzwerkkarte ohne Link "}},
-	{"Netzwerkkarte fehlt", "überwachte Netzwerkkarte ist nicht mehr vorhanden", "", "", 0, 0, []string{"Netzwerkkarte fehlt "}},
-	{"Netzwerkkarte zu heiß", "Temperatur einer Netzwerkkarte erreicht die Schwelle", "NICTempC", "°C", 30, 120, []string{"Netzwerkkarte heiss "}},
-	{"Verbindung zum Display", "keine Daten vom Dienst länger als die Schwelle", "OfflineSeconds", "s", 6, 600, []string{"USB / Host"}},
+const lostCode, moreCode = "link", "more"
+
+// alarmText: Text je Code. Backup, Verify, SMART und USB / Host heißen in beiden Sprachen gleich.
+var alarmText = map[string]string{
+	"cpu_temp": "CPU Temperatur", "ram_full": "RAM voll", "ram_hot": "RAM heiss Modul %s",
+	"nic_hot": "Netzwerkkarte heiss %s", "nic_missing": "Netzwerkkarte fehlt %s", "nic_link": "Netzwerkkarte ohne Link %s",
+	"root_full": "System / voll", "store_missing": "Store fehlt %s", "store_full": "Store voll %s",
+	"pool_state": "ZFS Zustand %s", "pool_full": "ZFS voll %s", "pool_error": "ZFS Fehler %s", "pool_missing": "Pool fehlt %s",
+	"disk_missing": "Disk fehlt %s", "disk_hot": "Disk heiss %s", "smart": "SMART %s",
+	"backup": "Backup %s", "verify": "Verify %s", lostCode: lostAlarm, moreCode: "Weitere Alarme",
 }
 
-func serveAlarms(w http.ResponseWriter, r *http.Request) {
-	mu.Lock()
-	c, alarms, lost := state.Config, append([]string{}, state.Alarms...), screen.Lost
-	if state.Panel != nil {
-		for _, p := range state.Panel.Pending {
-			if p == "USB / Host" {
-				lost = true
+func (a Alarm) text(lang string) string {
+	t := tr(lang, alarmText[a.Code])
+	return strings.Replace(t, "%s", a.Arg, 1)
+}
+
+func (a Alarm) task() bool { return a.Code == "backup" || a.Code == "verify" }
+
+// parseAlarm ist die Umkehrung von text() für Rückmeldungen des Displays, gleich in welcher Sprache.
+func parseAlarm(s string) (Alarm, bool) {
+	for code, de := range alarmText {
+		for _, l := range []string{german, english} {
+			pre, _, arg := strings.Cut(tr(l, de), "%s")
+			if !arg && s == pre {
+				return Alarm{Code: code}, true
+			}
+			if arg && strings.HasPrefix(s, pre) && len(s) > len(pre) {
+				return Alarm{code, s[len(pre):]}, true
 			}
 		}
 	}
-	mu.Unlock()
-	if lost {
-		alarms = append(alarms, "USB / Host")
+	return Alarm{}, false
+}
+
+func sortAlarms(a []Alarm) {
+	sort.SliceStable(a, func(i, j int) bool { return a[i].text(german) < a[j].text(german) })
+}
+
+const maxAlarms = 50 // so viele Alarme gehen höchstens an das Display
+
+// limitAlarms kürzt für das Display: Backup-/Verify-Fehler zuletzt berücksichtigen, damit viele davon keinen
+// Hardwarealarm verdrängen. omitted sind die weggelassenen, ein Sammeleintrag steht für sie.
+func limitAlarms(all []Alarm) (send, omitted []Alarm) {
+	if len(all) <= maxAlarms {
+		return all, nil
 	}
-	type row struct {
-		AlarmDef
-		Value  int
-		Active []string
+	var tasks []Alarm
+	for _, a := range all {
+		if a.task() {
+			tasks = append(tasks, a)
+		} else {
+			send = append(send, a)
+		}
 	}
-	rows := []row{}
+	list := append(append([]Alarm{}, send...), tasks...)
+	send = append([]Alarm{}, list[:maxAlarms]...)
+	sortAlarms(send)
+	return append(send, Alarm{Code: moreCode}), list[maxAlarms:]
+}
+
+// AlarmDef beschreibt eine Alarmart: Gruppe, Schwelle (Config-Feld) und zugehörige Codes. Name und Auslöser stehen in
+// web/i18n unter "alarmtype.<ID>".
+type AlarmDef struct {
+	ID, Group, Field, Unit string
+	Min, Max               int
+	Codes                  []string `json:"-"`
+}
+
+var catalog = []AlarmDef{
+	{"cpu_temp", "server", "CPUAlarmC", "°C", 30, 120, []string{"cpu_temp"}},
+	{"ram_full", "server", "RAMPercent", "%", 1, 100, []string{"ram_full"}},
+	{"ram_hot", "server", "RAMTempC", "°C", 30, 100, []string{"ram_hot"}},
+	{"root_full", "server", "RootFullPercent", "%", 1, 100, []string{"root_full"}},
+	{"store_full", "storage", "FullPercent", "%", 1, 100, []string{"store_full"}},
+	{"store_missing", "storage", "", "", 0, 0, []string{"store_missing"}},
+	{"pool_full", "storage", "PoolFullPercent", "%", 1, 100, []string{"pool_full"}},
+	{"pool_state", "storage", "", "", 0, 0, []string{"pool_state"}},
+	{"pool_error", "storage", "", "", 0, 0, []string{"pool_error"}},
+	{"pool_missing", "storage", "", "", 0, 0, []string{"pool_missing"}},
+	{"task", "backups", "TaskHours", "h", 1, 8760, []string{"backup", "verify"}},
+	{"disk_hot", "disks", "DiskAlarmC", "°C", 20, 90, []string{"disk_hot"}},
+	{"disk_missing", "disks", "", "", 0, 0, []string{"disk_missing"}},
+	{"smart", "disks", "", "", 0, 0, []string{"smart"}},
+	{"nic_link", "network", "", "", 0, 0, []string{"nic_link"}},
+	{"nic_missing", "network", "", "", 0, 0, []string{"nic_missing"}},
+	{"nic_hot", "network", "NICTempC", "°C", 30, 120, []string{"nic_hot"}},
+	{"link", "display", "OfflineSeconds", "s", 6, 600, []string{lostCode}},
+}
+
+// AlarmState ist ein Alarm für die Webseite: Active = Ursache besteht, Pending = am Display noch nicht bestätigt.
+type AlarmState struct {
+	Alarm
+	Active, Pending bool
+}
+
+// alarmStates führt aktive und unbestätigte Alarme zusammen. Aufruf nur mit mu.
+func alarmStates() []AlarmState {
+	r := []AlarmState{}
+	at := map[string]int{}
+	add := func(a Alarm, active, pending bool) {
+		k := a.Code + " " + ascii(a.Arg) // das Display kennt nur ASCII
+		i, ok := at[k]
+		if !ok {
+			i = len(r)
+			at[k] = i
+			r = append(r, AlarmState{Alarm: a})
+		}
+		r[i].Active = r[i].Active || active
+		r[i].Pending = r[i].Pending || pending
+	}
+	for _, a := range state.Alarms {
+		add(a, true, false)
+	}
+	lost := screen.Lost && state.Config.Device == virtualDevice
+	if state.Panel != nil {
+		for _, p := range state.Panel.Pending {
+			if a, ok := parseAlarm(p); ok && a.Code != moreCode {
+				add(a, a.Code == lostCode && lost, true)
+			}
+		}
+	}
+	return r
+}
+
+type alarmRow struct {
+	AlarmDef
+	Value  int
+	Active []AlarmState
+}
+
+func alarmRows(c Config, states []AlarmState) []alarmRow {
+	rows := []alarmRow{}
 	cv := reflect.ValueOf(c)
 	for _, d := range catalog {
-		x := row{AlarmDef: d, Active: []string{}}
+		x := alarmRow{AlarmDef: d, Active: []AlarmState{}}
 		if d.Field != "" {
 			x.Value = int(cv.FieldByName(d.Field).Int())
 		}
-		for _, a := range alarms {
-			for _, p := range d.Prefixes {
-				if strings.HasPrefix(a, p) {
+		for _, a := range states {
+			for _, code := range d.Codes {
+				if a.Code == code {
 					x.Active = append(x.Active, a)
 				}
 			}
 		}
 		rows = append(rows, x)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(rows)
+	return rows
 }

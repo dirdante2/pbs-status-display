@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -30,15 +29,15 @@ var shellyClient = http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*ht
 func shellyRPC(base, method string) (map[string]json.RawMessage, error) {
 	r, e := shellyClient.Get(strings.TrimRight(base, "/") + "/rpc/" + method)
 	if e != nil {
-		return nil, errors.New("Shelly nicht erreichbar")
+		return nil, fail("shelly_offline")
 	}
 	defer r.Body.Close()
 	if r.StatusCode == 401 {
-		return nil, errors.New("Shelly verlangt ein Passwort")
+		return nil, fail("shelly_password")
 	}
 	d := map[string]json.RawMessage{}
 	if r.StatusCode != 200 || json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(&d) != nil {
-		return nil, errors.New("Keine Shelly ab Gen2 unter dieser Adresse")
+		return nil, fail("shelly_unknown")
 	}
 	return d, nil
 }
@@ -74,32 +73,8 @@ func shellyChannels(base string) ([]ShellyChannelInfo, error) {
 		list = append(list, v)
 	}
 	if len(list) == 0 {
-		return nil, errors.New("Shelly hat keinen schaltbaren Kanal")
+		return nil, fail("shelly_no_channel")
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	return list, nil
-}
-
-// serveShelly: GET /shelly?url=http://… liefert die Kanäle für das Formular.
-func serveShelly(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "GET" {
-		w.WriteHeader(405)
-		return
-	}
-	u := r.URL.Query().Get("url")
-	if !reURL.MatchString(u) {
-		http.Error(w, "Shelly: http://IP-oder-Name, ohne Pfad", 400)
-		return
-	}
-	var list []ShellyChannelInfo
-	var e error
-	if demoMode {
-		a, b := 37.8, 12.4
-		list = []ShellyChannelInfo{{0, "Backup-Server", true, &a}, {1, "Switch", true, &b}}
-	} else if list, e = shellyChannels(u); e != nil {
-		http.Error(w, e.Error(), 502)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(list)
 }

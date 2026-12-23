@@ -1,21 +1,19 @@
 package main
 
 import (
-	_ "embed"
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"log"
-	"net/http"
+	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
-
-//go:embed edit.html
-var editHTML []byte
 
 // configPath ist die Konfigurationsdatei (-config); Änderungen aus dem Web werden dort gespeichert.
 var configPath string
@@ -30,45 +28,96 @@ var (
 // checkConfig prüft eine Konfiguration aus dem Web; Listen ist dort nicht änderbar.
 func checkConfig(c, old Config) error {
 	if c.Listen != old.Listen {
-		return fmt.Errorf("Webadresse ist nur in der Datei änderbar")
+		return fail("bad_input")
 	}
-	if c.Device != virtualDevice && !strings.HasPrefix(c.Device, "/dev/serial/by-id/") && !reTTY.MatchString(c.Device) {
-		return fmt.Errorf("USB-Gerät: „virtuell“, /dev/serial/by-id/… oder /dev/ttyACM…")
-	}
-	if strings.Contains(c.Device, "..") {
-		return fmt.Errorf("USB-Gerät ungültig")
+	if c.Device != virtualDevice && !strings.HasPrefix(c.Device, "/dev/serial/by-id/") && !reTTY.MatchString(c.Device) || strings.Contains(c.Device, "..") {
+		return fail("bad_device")
 	}
 	if c.Shelly != "" && !reURL.MatchString(c.Shelly) {
-		return fmt.Errorf("Shelly: http://IP-oder-Name, ohne Pfad")
+		return fail("bad_shelly")
 	}
 	if c.ShellyChannel < 0 || c.ShellyChannel > 15 {
-		return fmt.Errorf("Shelly-Kanal: 0 bis 15")
+		return fail("bad_input")
 	}
 	if !reIface.MatchString(c.Interface) {
-		return fmt.Errorf("Netzwerkschnittstelle ungültig")
+		return fail("bad_interface", c.Interface)
 	}
 	for _, d := range c.Disks {
 		if !strings.HasPrefix(d, "/dev/") || strings.Contains(d, "..") {
-			return fmt.Errorf("Laufwerk ungültig: %s", d)
+			return fail("bad_disk", d)
 		}
 	}
 	for _, n := range c.NICs {
 		if !reIface.MatchString(n) || n == "" {
-			return fmt.Errorf("Netzwerkkarte ungültig: %s", n)
+			return fail("bad_interface", n)
 		}
 	}
 	for _, p := range c.Pools {
 		if !rePool.MatchString(p) {
-			return fmt.Errorf("Poolname ungültig: %s", p)
+			return fail("bad_pool", p)
 		}
 	}
 	if !valid(c) {
-		return fmt.Errorf("Werte außerhalb der Grenzen")
+		return fail("bad_range")
 	}
 	return nil
 }
 
-// saveConfig schreibt atomar (temporäre Datei + Umbenennen).
+// saveMu: Lesen, Ändern und Speichern der Konfiguration laufen immer am Stück (Webseite, neue Laufwerke, Einrichtung).
+var saveMu sync.Mutex
+
+var errUnchanged = errors.New("unverändert")
+
+// updateConfig ist der einzige Weg, die laufende Konfiguration zu ändern. f bekommt eine eigene Kopie.
+func updateConfig(f func(*Config) error) error {
+	saveMu.Lock()
+	defer saveMu.Unlock()
+	c := cfg().clone()
+	if e := f(&c); e == errUnchanged {
+		return nil
+	} else if e != nil {
+		return e
+	}
+	if e := saveConfig(c); e != nil {
+		return fail("save_failed", e.Error())
+	}
+	mu.Lock()
+	state.Config = c
+	mu.Unlock()
+	return nil
+}
+
+// recheck stößt die langsame Prüfung (Laufwerke, Pools, Backups) sofort an statt nach höchstens einer Minute.
+var recheck = make(chan struct{}, 1)
+
+func checkNow() {
+	select {
+	case recheck <- struct{}{}:
+	default:
+	}
+}
+
+// writeFile schreibt atomar (temporäre Datei + Umbenennen).
+func writeFile(path string, b []byte, mode os.FileMode) error {
+	tmp := path + ".neu"
+	f, e := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if e != nil {
+		return e
+	}
+	_, e = f.Write(b)
+	if e == nil {
+		e = f.Sync()
+	}
+	if x := f.Close(); e == nil {
+		e = x
+	}
+	if e != nil {
+		os.Remove(tmp)
+		return e
+	}
+	return os.Rename(tmp, path)
+}
+
 func saveConfig(c Config) error {
 	if demoMode {
 		return nil // Demo: Änderungen nur im Speicher
@@ -77,11 +126,7 @@ func saveConfig(c Config) error {
 	if e != nil {
 		return e
 	}
-	tmp := configPath + ".neu"
-	if e = os.WriteFile(tmp, append(b, '\n'), 0640); e != nil {
-		return e
-	}
-	return os.Rename(tmp, configPath)
+	return writeFile(configPath, append(b, '\n'), 0640)
 }
 
 // localDisks: fest eingebaute Laufwerke (ata-, nvme-, scsi-; ohne Partitionen, ohne USB),
@@ -112,51 +157,64 @@ func localDisks() []string {
 // autoAddDisks nimmt neu erkannte Laufwerke dauerhaft in die erwarteten Disks auf.
 // Entfernen nur über die Einstellungen im Web, damit ein Ausfall als „Disk fehlt“ gemeldet bleibt.
 func autoAddDisks() {
-	c := cfg()
-	have := map[string]bool{}
-	for _, d := range append(append([]string{}, c.Disks...), c.Ignored...) {
-		have[d] = true
-		if real, e := filepath.EvalSymlinks(d); e == nil {
-			have[real] = true
-		}
-	}
+	found := localDisks()
 	var added []string
-	for _, p := range localDisks() {
-		real, _ := filepath.EvalSymlinks(p)
-		if !have[p] && !have[real] {
-			added = append(added, p)
-			have[p], have[real] = true, true
+	e := updateConfig(func(c *Config) error {
+		have := map[string]bool{}
+		for _, d := range append(slices.Clone(c.Disks), c.Ignored...) {
+			have[d], have[realPath(d)] = true, true
 		}
-	}
-	if len(added) == 0 {
-		return
-	}
-	c.Disks = append(append([]string{}, c.Disks...), added...)
-	if e := saveConfig(c); e != nil {
+		for _, p := range found {
+			if real := realPath(p); !have[p] && !have[real] {
+				added = append(added, p)
+				have[p], have[real] = true, true
+			}
+		}
+		if len(added) == 0 {
+			return errUnchanged
+		}
+		c.Disks = append(c.Disks, added...)
+		return nil
+	})
+	if e != nil {
 		log.Println("Neue Laufwerke nicht gespeichert:", e)
-		return
+	} else if len(added) > 0 {
+		log.Println("Neue Laufwerke aufgenommen:", strings.Join(added, ", "))
 	}
-	mu.Lock()
-	state.Config = c
-	mu.Unlock()
-	log.Println("Neue Laufwerke aufgenommen:", strings.Join(added, ", "))
 }
 
-// ignoredList: abgewählte Einträge merken, wieder angehakte vergessen.
-func ignoredList(oldList, oldIgnored, newList []string) []string {
-	keep := map[string]bool{}
-	for _, d := range newList {
-		keep[d] = true
+func realPath(p string) string {
+	if real, e := filepath.EvalSymlinks(p); e == nil {
+		return real
 	}
-	r := []string{}
-	seen := map[string]bool{}
-	for _, d := range append(append([]string{}, oldIgnored...), oldList...) {
-		if !keep[d] && !seen[d] {
-			seen[d] = true
-			r = append(r, d)
+	return p
+}
+
+// pick ist eine Auswahl aus dem Web: was die Seite angeboten hat und was davon angehakt war. Was erst danach
+// erkannt wurde, steht in keiner der beiden Listen und bleibt unverändert.
+type pick struct{ Shown, Selected []string }
+
+func (p pick) apply(list, ignored []string) (newList, newIgnored []string) {
+	newList, newIgnored = []string{}, []string{}
+	add := func(l *[]string, v string) {
+		if !slices.Contains(*l, v) {
+			*l = append(*l, v)
 		}
 	}
-	return r
+	for _, v := range list {
+		if !slices.Contains(p.Shown, v) || slices.Contains(p.Selected, v) {
+			add(&newList, v)
+		}
+	}
+	for _, v := range p.Selected {
+		add(&newList, v)
+	}
+	for _, v := range append(slices.Clone(ignored), p.Shown...) {
+		if !slices.Contains(newList, v) {
+			add(&newIgnored, v)
+		}
+	}
+	return
 }
 
 // physNICs: physische Netzwerkkarten (mit Gerät, ohne bond/bridge/vlan).
@@ -172,88 +230,104 @@ func physNICs() []string {
 
 // autoAddNICs nimmt neue Netzwerkkarten dauerhaft in die Überwachung auf (Entfernen nur im Web).
 func autoAddNICs() {
-	c := cfg()
-	have := map[string]bool{}
-	for _, n := range append(append([]string{}, c.NICs...), c.IgnoredNICs...) {
-		have[n] = true
-	}
+	found := physNICs()
 	var added []string
-	for _, n := range physNICs() {
-		if !have[n] {
-			added = append(added, n)
+	e := updateConfig(func(c *Config) error {
+		for _, n := range found {
+			if !slices.Contains(c.NICs, n) && !slices.Contains(c.IgnoredNICs, n) {
+				added = append(added, n)
+			}
 		}
-	}
-	if len(added) == 0 {
-		return
-	}
-	c.NICs = append(append([]string{}, c.NICs...), added...)
-	if e := saveConfig(c); e != nil {
+		if len(added) == 0 {
+			return errUnchanged
+		}
+		c.NICs = append(c.NICs, added...)
+		return nil
+	})
+	if e != nil {
 		log.Println("Neue Netzwerkkarten nicht gespeichert:", e)
-		return
+	} else if len(added) > 0 {
+		log.Println("Neue Netzwerkkarten aufgenommen:", strings.Join(added, ", "))
 	}
-	mu.Lock()
-	state.Config = c
-	mu.Unlock()
-	log.Println("Neue Netzwerkkarten aufgenommen:", strings.Join(added, ", "))
 }
 
-// choices: vorhandene Laufwerke, Pools und serielle Geräte als Auswahl im Formular.
+// diskChoices: alle Laufwerke, je Gerät nur ein Name. Steht eines schon in der Konfiguration, zählt dieser Name.
+func diskChoices(c Config) []string {
+	r := []string{}
+	seen := map[string]bool{}
+	add := func(p string) {
+		if real := realPath(p); !seen[real] {
+			seen[real] = true
+			r = append(r, p)
+		}
+	}
+	all := localDisks()
+	for _, p := range glob("/dev/disk/by-id/usb-*") {
+		if !strings.Contains(filepath.Base(p), "-part") {
+			all = append(all, p)
+		}
+	}
+	for _, p := range append(slices.Clone(c.Disks), c.Ignored...) {
+		if _, e := os.Stat(p); e == nil {
+			add(p)
+		}
+	}
+	for _, p := range all {
+		add(p)
+	}
+	return r
+}
+
+// choices: vorhandene Laufwerke, Pools, Netzwerkkarten und Anschlüsse als Auswahl in den Einstellungen.
 func choices() map[string][]string {
 	if demoMode {
 		return demoChoices()
 	}
-	r := map[string][]string{"Disks": {}, "Pools": {}, "Serial": {}, "NICs": physNICs()}
-	for _, p := range glob("/dev/disk/by-id/*") {
-		n := filepath.Base(p)
-		if strings.Contains(n, "-part") {
-			continue
-		}
-		for _, pre := range []string{"ata-", "nvme-", "scsi-", "usb-"} {
-			if strings.HasPrefix(n, pre) && !strings.HasPrefix(n, "nvme-eui.") {
-				r["Disks"] = append(r["Disks"], p)
+	r := map[string][]string{"Disks": diskChoices(cfg()), "Pools": {}, "Serial": {}, "NICs": append([]string{}, physNICs()...), "Interfaces": {}}
+	if b, e := run("zpool", "list", "-H", "-o", "name"); e == nil {
+		r["Pools"] = append(r["Pools"], strings.Fields(string(b))...)
+	}
+	r["Serial"] = append(r["Serial"], glob("/dev/serial/by-id/*")...)
+	ifs, _ := net.Interfaces()
+	for _, i := range ifs {
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && !n.IP.IsLoopback() {
+				r["Interfaces"] = append(r["Interfaces"], i.Name)
 				break
 			}
 		}
 	}
-	if b, e := run("zpool", "list", "-H", "-o", "name"); e == nil {
-		r["Pools"] = strings.Fields(string(b))
-	}
-	r["Serial"] = append(r["Serial"], glob("/dev/serial/by-id/*")...)
 	for _, v := range r {
 		sort.Strings(v)
 	}
 	return r
 }
 
-func serveConfig(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case "GET":
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]interface{}{"Config": cfg(), "Choices": choices()})
-	case "POST":
-		var c Config
-		d := json.NewDecoder(io.LimitReader(r.Body, 65536))
-		d.DisallowUnknownFields()
-		if e := d.Decode(&c); e != nil {
-			http.Error(w, "Ungültige Daten", 400)
-			return
+// ConfigPatch enthält nur die Felder, die eine Einstellungsseite wirklich ändert.
+type ConfigPatch struct {
+	Device, Interface, Shelly, Language                                                         *string
+	ShellyChannel, CPUAlarmC, DiskAlarmC, FullPercent, IdleSeconds, AlarmSeconds                *int
+	OfflineSeconds, TaskHours, RootFullPercent, PoolFullPercent, RAMPercent, RAMTempC, NICTempC *int
+	Disks, Pools, NICs                                                                          *pick
+}
+
+func (p ConfigPatch) apply(c *Config) error {
+	old := *c
+	src, dst := reflect.ValueOf(p), reflect.ValueOf(c).Elem()
+	for i := 0; i < src.NumField(); i++ {
+		if f := src.Field(i); !f.IsNil() && f.Type() != reflect.TypeOf((*pick)(nil)) {
+			dst.FieldByName(src.Type().Field(i).Name).Set(f.Elem())
 		}
-		old := cfg()
-		c.Ignored = ignoredList(old.Disks, old.Ignored, c.Disks)
-		c.IgnoredNICs = ignoredList(old.NICs, old.IgnoredNICs, c.NICs)
-		if e := checkConfig(c, old); e != nil {
-			http.Error(w, e.Error(), 400)
-			return
-		}
-		if e := saveConfig(c); e != nil {
-			http.Error(w, "Speichern fehlgeschlagen: "+e.Error(), 500)
-			return
-		}
-		mu.Lock()
-		state.Config = c
-		mu.Unlock()
-		w.WriteHeader(204)
-	default:
-		w.WriteHeader(405)
 	}
+	if p.Disks != nil {
+		c.Disks, c.Ignored = p.Disks.apply(c.Disks, c.Ignored)
+	}
+	if p.NICs != nil {
+		c.NICs, c.IgnoredNICs = p.NICs.apply(c.NICs, c.IgnoredNICs)
+	}
+	if p.Pools != nil {
+		c.Pools, _ = p.Pools.apply(c.Pools, nil)
+	}
+	return checkConfig(*c, old)
 }

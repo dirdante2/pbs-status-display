@@ -1,0 +1,582 @@
+{
+ "demo": [
+  {
+   "Title": "ALARME",
+   "Lines": [
+    "OK",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "UEBERSICHT",
+   "Lines": [
+    "CPU 9%  4C/8T 3.3GHz  41C",
+    "RAM 38% von 31G  35C  ARC 11.6G",
+    "Server 37.8W  CPU 3.2W"
+   ],
+   "Sub": [
+    {
+     "Title": "CPU",
+     "Lines": [
+      "Last 9%  4 Kerne/8 Threads",
+      "Takt 2.1 von 3.3 GHz",
+      "Temperatur 41C  Paket 3.2W"
+     ]
+    },
+    {
+     "Title": "STROM",
+     "Lines": [
+      "Server 37.8 W (Shelly)",
+      "Energie 81.2 kWh  231 V",
+      "CPU-Paket 3.2W"
+     ]
+    },
+    {
+     "Title": "ARBEITSSPEICHER",
+     "Lines": [
+      "RAM 38%: 11.9 GiB von 31.3 GiB",
+      "ZFS-ARC 11.6 GiB, max 15.6 GiB",
+      "Temperatur 35C"
+     ]
+    },
+    {
+     "Title": "HOST",
+     "Lines": [
+      "IPv4 192.0.2.10",
+      "Laufzeit 23d 04h 12m",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "SPEICHER",
+   "Lines": [
+    "2 Stores, max 61.3%  / 18%",
+    "ZFS 1 Pools ok",
+    "tank SCRUB 42.7% noch 3h18m"
+   ],
+   "Sub": [
+    {
+     "Title": "SYSTEM /",
+     "Lines": [
+      "18.4% belegt",
+      "48.2 GiB frei",
+      ""
+     ]
+    },
+    {
+     "Title": "STORE backup",
+     "Lines": [
+      "61.3% belegt",
+      "4.21 TiB frei",
+      ""
+     ]
+    },
+    {
+     "Title": "STORE offsite",
+     "Lines": [
+      "37.9% belegt",
+      "2.30 TiB frei",
+      ""
+     ]
+    },
+    {
+     "Title": "ZFS tank 58%",
+     "Lines": [
+      "ONLINE  L 140.0  S 2.1 MB/s",
+      "Fehler Lese 0 Schr 0 Pruef 0",
+      "SCRUB 42.7% noch 3h18m"
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "BACKUPS",
+   "Lines": [
+    "Aktiv 1  OK 14",
+    "Fehler 0 (Backup+Verify)",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "DATENTRAEGER",
+   "Lines": [
+    "3 Disks, SMART OK 3",
+    "max. Temperatur 44C",
+    ""
+   ],
+   "Sub": [
+    {
+     "Title": "DISK",
+     "Lines": [
+      "DEMO_HDD_8TB_SN0001",
+      "SMART OK",
+      "Temperatur 36C"
+     ]
+    },
+    {
+     "Title": "DISK",
+     "Lines": [
+      "DEMO_HDD_8TB_SN0002",
+      "SMART OK",
+      "Temperatur 37C"
+     ]
+    },
+    {
+     "Title": "DISK",
+     "Lines": [
+      "nvme-DEMO_SSD_500GB_SN0003",
+      "SMART OK",
+      "Temperatur 44C"
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "NETZ GESAMT",
+   "Lines": [
+    "IPv4 192.0.2.10",
+    "IN  3.1 Mb/s",
+    "OUT 0.4 Mb/s"
+   ],
+   "Sub": [
+    {
+     "Title": "NIC enp1s0 (bond0)",
+     "Lines": [
+      "AKTIV 2.5 Gbit/s             52C",
+      "IN 0.0  OUT 0.0 Mb/s",
+      "IN 312.0 MiB  OUT 4.0 MiB"
+     ]
+    },
+    {
+     "Title": "NIC enp2s0 (bond0)",
+     "Lines": [
+      "AKTIV 1 Gbit/s               49C",
+      "IN 3.1  OUT 0.4 Mb/s",
+      "IN 1.84 TiB  OUT 212.6 GiB"
+     ]
+    }
+   ]
+  }
+ ],
+ "fehler": [
+  {
+   "Title": "ALARME",
+   "Lines": [
+    "3 aktiv",
+    "Backup vm/1 01.12 00:00:01",
+    ""
+   ],
+   "Sub": [
+    {
+     "Title": "ALARM 1/3",
+     "Lines": [
+      "Backup vm/1 01.12 00:00:01",
+      "",
+      ""
+     ]
+    },
+    {
+     "Title": "ALARM 2/3",
+     "Lines": [
+      "Disk fehlt nvme-Z",
+      "",
+      ""
+     ]
+    },
+    {
+     "Title": "ALARM 3/3",
+     "Lines": [
+      "Pool fehlt b",
+      "",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "UEBERSICHT",
+   "Lines": [
+    "CPU 97%  --C/--T --GHz  93C",
+    "RAM -- von --  ARC --",
+    "Server --W  CPU --"
+   ],
+   "Sub": [
+    {
+     "Title": "CPU",
+     "Lines": [
+      "Last 97%  -- Kerne/-- Threads",
+      "Takt -- von -- GHz",
+      "Temperatur 93C  Paket --"
+     ]
+    },
+    {
+     "Title": "STROM",
+     "Lines": [
+      "Shelly nicht erreichbar",
+      "CPU-Paket --",
+      ""
+     ]
+    },
+    {
+     "Title": "ARBEITSSPEICHER",
+     "Lines": [
+      "RAM --: -- von --",
+      "ZFS-ARC --, max --",
+      "Temperatur --"
+     ]
+    },
+    {
+     "Title": "HOST",
+     "Lines": [
+      "IPv4 --",
+      "Laufzeit --",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "SPEICHER",
+   "Lines": [
+    "2 Stores, 1 fehlt  / 34%",
+    "ZFS 1 Pools ok",
+    "c DEGRADED, b FEHLT"
+   ],
+   "Sub": [
+    {
+     "Title": "SYSTEM /",
+     "Lines": [
+      "34.0% belegt",
+      "55.0 GiB frei",
+      ""
+     ]
+    },
+    {
+     "Title": "STORE a",
+     "Lines": [
+      "50.0% belegt",
+      "1.00 TiB frei",
+      ""
+     ]
+    },
+    {
+     "Title": "STORE b",
+     "Lines": [
+      "FEHLT",
+      "",
+      ""
+     ]
+    },
+    {
+     "Title": "ZFS a 60%",
+     "Lines": [
+      "ONLINE  L 12.3  S 4.0 MB/s",
+      "Fehler Lese 0 Schr 0 Pruef 0",
+      "RESILVER 45.0% noch 1h05m"
+     ]
+    },
+    {
+     "Title": "ZFS c 20%",
+     "Lines": [
+      "DEGRADED  L/S --",
+      "Fehler L1 S2 P3 Daten 4",
+      "SCRUB laeuft"
+     ]
+    },
+    {
+     "Title": "ZFS b",
+     "Lines": [
+      "FEHLT",
+      "",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "BACKUPS",
+   "Lines": [
+    "Aktiv 0  OK 3",
+    "Fehler 2 (Backup+Verify)",
+    ""
+   ],
+   "Sub": [
+    {
+     "Title": "FEHLER 1/2",
+     "Lines": [
+      "Backup vm/1 01.12 00:00:01",
+      "",
+      ""
+     ]
+    },
+    {
+     "Title": "FEHLER 2/2",
+     "Lines": [
+      "Verify a 01.12 00:00:02",
+      "",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "DATENTRAEGER",
+   "Lines": [
+    "4 Disks, SMART OK 1",
+    "max. Temperatur 61C",
+    ""
+   ],
+   "Sub": [
+    {
+     "Title": "DISK",
+     "Lines": [
+      "X",
+      "SMART OK",
+      "Temperatur 40C"
+     ]
+    },
+    {
+     "Title": "DISK",
+     "Lines": [
+      "Y",
+      "SMART FEHLER",
+      "Temperatur 61C"
+     ]
+    },
+    {
+     "Title": "DISK",
+     "Lines": [
+      "nvme-Z",
+      "SMART FEHLT",
+      "Temperatur --"
+     ]
+    },
+    {
+     "Title": "DISK",
+     "Lines": [
+      "S",
+      "SMART STANDBY",
+      "Temperatur --"
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "NETZ GESAMT",
+   "Lines": [
+    "IPv4 --",
+    "IN  --",
+    "OUT --"
+   ],
+   "Sub": [
+    {
+     "Title": "NIC enp1s0 (bond0)",
+     "Lines": [
+      "AKTIV 2.5 Gbit/s             48C",
+      "IN 1.0  OUT 2.0 Mb/s",
+      "IN 1.50 TiB  OUT 2.5 GiB"
+     ]
+    },
+    {
+     "Title": "NIC enp2s0",
+     "Lines": [
+      "KEIN LINK                     --",
+      "IN --  OUT -- Mb/s",
+      "IN --  OUT 0.0 MiB"
+     ]
+    },
+    {
+     "Title": "NIC enp3s0",
+     "Lines": [
+      "AKTIV 100 Mbit/s halb         --",
+      "IN 0.0  OUT 0.0 Mb/s",
+      "IN 0.0 MiB  OUT 0.0 MiB"
+     ]
+    }
+   ]
+  }
+ ],
+ "leer": [
+  {
+   "Title": "ALARME",
+   "Lines": [
+    "OK",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "UEBERSICHT",
+   "Lines": [
+    "CPU --  --C/--T --GHz  --",
+    "RAM -- von --  ARC --",
+    "CPU-Paket --"
+   ],
+   "Sub": [
+    {
+     "Title": "CPU",
+     "Lines": [
+      "Last --  -- Kerne/-- Threads",
+      "Takt -- von -- GHz",
+      "Temperatur --  Paket --"
+     ]
+    },
+    {
+     "Title": "STROM",
+     "Lines": [
+      "Server: keine Shelly",
+      "CPU-Paket --",
+      ""
+     ]
+    },
+    {
+     "Title": "ARBEITSSPEICHER",
+     "Lines": [
+      "RAM --: -- von --",
+      "ZFS-ARC --, max --",
+      "Temperatur --"
+     ]
+    },
+    {
+     "Title": "HOST",
+     "Lines": [
+      "IPv4 --",
+      "Laufzeit --",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "SPEICHER",
+   "Lines": [
+    "Stores: keine lesbar",
+    "ZFS 0 Pools ok",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "BACKUPS",
+   "Lines": [
+    "Tasks nicht lesbar",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "DATENTRAEGER",
+   "Lines": [
+    "Keine Disks konfiguriert",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "NETZ GESAMT",
+   "Lines": [
+    "IPv4 --",
+    "IN  --",
+    "OUT --"
+   ],
+   "Sub": null
+  }
+ ],
+ "start": [
+  {
+   "Title": "ALARME",
+   "Lines": [
+    "OK",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "UEBERSICHT",
+   "Lines": [
+    "CPU --  --C/--T --GHz  --",
+    "RAM -- von --  ARC --",
+    "CPU-Paket --"
+   ],
+   "Sub": [
+    {
+     "Title": "CPU",
+     "Lines": [
+      "Last --  -- Kerne/-- Threads",
+      "Takt -- von -- GHz",
+      "Temperatur --  Paket --"
+     ]
+    },
+    {
+     "Title": "STROM",
+     "Lines": [
+      "Server: keine Shelly",
+      "CPU-Paket --",
+      ""
+     ]
+    },
+    {
+     "Title": "ARBEITSSPEICHER",
+     "Lines": [
+      "RAM --: -- von --",
+      "ZFS-ARC --, max --",
+      "Temperatur --"
+     ]
+    },
+    {
+     "Title": "HOST",
+     "Lines": [
+      "IPv4 --",
+      "Laufzeit --",
+      ""
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "SPEICHER",
+   "Lines": [
+    "Pruefung laeuft",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "BACKUPS",
+   "Lines": [
+    "Pruefung laeuft",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "DATENTRAEGER",
+   "Lines": [
+    "Pruefung laeuft",
+    "",
+    ""
+   ],
+   "Sub": null
+  },
+  {
+   "Title": "NETZ GESAMT",
+   "Lines": [
+    "IPv4 --",
+    "IN  --",
+    "OUT --"
+   ],
+   "Sub": null
+  }
+ ]
+}

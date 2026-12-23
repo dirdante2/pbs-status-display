@@ -1,24 +1,22 @@
 package main
 
 import (
-	_ "embed"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
-	"sort"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
-
-//go:embed index.html
-var html []byte
 
 type Config struct {
 	Device, Listen, Interface                                                                string
@@ -30,16 +28,40 @@ type Config struct {
 	CPUAlarmC, DiskAlarmC, FullPercent, IdleSeconds, AlarmSeconds, OfflineSeconds, TaskHours int
 	RootFullPercent, PoolFullPercent, RAMPercent                                             int
 	RAMTempC, NICTempC                                                                       int
-}
-type Snapshot struct {
-	Menu          []Menu
-	Alarms, Notes []string
-	Updated       time.Time
-	f             Facts
+	Language                                                                                 string   `json:",omitempty"` // de oder en, leer = de
+	Order, Hidden                                                                            []string `json:",omitempty"` // Seiten-IDs: Reihenfolge und ausgeblendete
 }
 
-func (s *Snapshot) alarm(a string) { s.Alarms = append(s.Alarms, a) }
-func (s *Snapshot) note(a string)  { s.Notes = append(s.Notes, a) }
+// clone kopiert auch die Listen: Eine geänderte Kopie darf die laufende Konfiguration nicht mitändern.
+func (c Config) clone() Config {
+	for _, l := range []*[]string{&c.Disks, &c.Pools, &c.Ignored, &c.NICs, &c.IgnoredNICs, &c.Order, &c.Hidden} {
+		*l = slices.Clone(*l)
+	}
+	return c
+}
+
+func (c Config) lang() string {
+	if validLang(c.Language) {
+		return c.Language
+	}
+	return german
+}
+
+type Snapshot struct {
+	Alarms  []Alarm
+	Notes   []Msg
+	Updated time.Time
+	f       Facts
+}
+
+func (s *Snapshot) alarm(code string, arg ...string) {
+	a := Alarm{Code: code}
+	if len(arg) > 0 {
+		a.Arg = arg[0]
+	}
+	s.Alarms = append(s.Alarms, a)
+}
+func (s *Snapshot) note(code string, arg ...string) { s.Notes = append(s.Notes, msg(code, arg...)) }
 
 type Panel struct {
 	Display, Buzzer, Blink, Confirm bool
@@ -54,13 +76,13 @@ type Status struct {
 	Snapshot
 	Panel     *Panel
 	LastReply time.Time
-	USB       string
+	USB       Msg
 	Version   string
 }
 
 // version ist die App-Version (Dienst); die Firmware zählt eigenständig in firmware/main.py.
 // Sie wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
-var version = "0.3.0"
+var version = "0.4.0"
 var mu sync.Mutex
 
 // cfg liefert die aktuelle Konfiguration (im Web änderbar).
@@ -69,6 +91,13 @@ func cfg() Config {
 	defer mu.Unlock()
 	return state.Config
 }
+
+// started: Beginn des Dienstes, siehe ready().
+var started = time.Now()
+
+// ready: Die erste langsame Prüfung ist durch. Vorher fehlen Alarme im Paket, das Display hielte sie danach für neu
+// und würde bereits bestätigte erneut melden. Nach einer Minute geht es auch ohne weiter.
+func ready(s Snapshot) bool { return s.f.SlowDone || time.Since(started) > time.Minute }
 
 var state Status
 
@@ -94,7 +123,7 @@ func defaults(c *Config) {
 
 func valid(c Config) bool {
 	return c.Device != "" && c.IdleSeconds > 0 && c.IdleSeconds <= 3600 && c.AlarmSeconds > 0 && c.AlarmSeconds <= 600 && c.OfflineSeconds >= 6 && c.OfflineSeconds <= 600 && c.FullPercent > 0 && c.FullPercent <= 100 && c.CPUAlarmC > 0 && c.DiskAlarmC > 0 && c.TaskHours > 0 && c.TaskHours <= 8760 &&
-		pct(c.RootFullPercent) && pct(c.PoolFullPercent) && pct(c.RAMPercent) && c.RAMTempC > 0 && c.NICTempC > 0
+		pct(c.RootFullPercent) && pct(c.PoolFullPercent) && pct(c.RAMPercent) && c.RAMTempC > 0 && c.NICTempC > 0 && (c.Language == "" || validLang(c.Language))
 }
 func ascii(s string) string {
 	return strings.Map(func(r rune) rune {
@@ -123,126 +152,77 @@ func wirePage(p Page) []interface{} {
 	return r
 }
 
-// wire: [[[titel, z1, z2, z3, [[titel, z1, z2, z3], ...]], ...], alarme, idle, alarmdauer, offline, backup]
+// packetMax: So viel nimmt der Controller je Zeile an (8192 Byte Puffer).
+const packetMax = 8000
+
+// wire: [[[titel, z1, z2, z3, [[titel, z1, z2, z3], ...]], ...], alarme, idle, alarmdauer, offline, backup, sprache]
 func wire(s Snapshot, c Config) ([]byte, error) {
-	menu := make([][]Page, len(s.Menu))
-	for i, m := range s.Menu {
-		menu[i] = append([]Page{m.Page}, m.Sub...)
+	busy := s.f.Tasks != nil && s.f.Tasks.Running > 0
+	send, omitted := limitAlarms(s.Alarms)
+	noteOmitted(omitted)
+	texts := []string{}
+	for _, a := range send {
+		texts = append(texts, a.text(c.lang()))
 	}
+	return pack(arrange(buildMenu(s.f, s.Alarms, c.lang()), c), texts, busy, c)
+}
+
+func pack(menu []Menu, alarms []string, busy bool, c Config) ([]byte, error) {
 	a := []string{}
-	for _, v := range s.Alarms {
+	for _, v := range alarms {
 		a = append(a, ascii(v))
 	}
 	// 6. Feld: 1 = Backup läuft (LED pulsiert)
-	busy := 0
-	if s.f.Tasks != nil && s.f.Tasks.Running > 0 {
-		busy = 1
+	run := 0
+	if busy {
+		run = 1
+	}
+	for i := range menu {
+		if dynamicPage(menu[i].ID+"/") && len(menu[i].Sub) > maxAlarms {
+			menu[i].Sub = menu[i].Sub[:maxAlarms]
+		}
 	}
 	for len(menu) > 0 {
 		p := []interface{}{}
 		for _, m := range menu {
-			row := wirePage(m[0])
 			sub := []interface{}{}
-			for _, x := range m[1:] {
+			for _, x := range m.Sub {
 				sub = append(sub, wirePage(x))
 			}
-			p = append(p, append(row, sub))
+			p = append(p, append(wirePage(m.Page), sub))
 		}
-		b, err := json.Marshal([]interface{}{p, a, c.IdleSeconds, c.AlarmSeconds, c.OfflineSeconds, busy})
+		b, err := json.Marshal([]interface{}{p, a, c.IdleSeconds, c.AlarmSeconds, c.OfflineSeconds, run, c.lang()})
 		if err != nil {
 			return nil, err
 		}
-		if len(b) < 8000 {
+		if len(b) < packetMax {
 			return append(b, '\n'), nil
 		}
-		// Platzmangel: zuerst hintere Unterseiten, dann hintere Hauptseiten
-		last := len(menu) - 1
-		for last >= 0 && len(menu[last]) == 1 {
-			last--
-		}
-		if last >= 0 {
-			menu[last] = menu[last][:len(menu[last])-1]
-		} else {
-			menu = menu[:len(menu)-1]
-		}
+		menu = trim(menu)
 	}
-	return nil, fmt.Errorf("Zu viele Alarme oder keine Seiten")
+	return nil, fail("packet_size")
 }
-func serve(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	if r.URL.Path == "/display" || r.URL.Path == "/status" || r.URL.Path == "/alarmliste" {
-		touchWeb()
+
+// trim nimmt bei Platzmangel eine Seite weg: zuerst einzelne Backup-Fehler und Alarme (sie stehen auch in der
+// Alarmliste), dann hintere Unterseiten, dann hintere Hauptseiten.
+func trim(menu []Menu) []Menu {
+	cut := func(i int) []Menu {
+		menu[i].Sub = menu[i].Sub[:len(menu[i].Sub)-1]
+		return menu
 	}
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if r.URL.Path == "/config" {
-		serveConfig(w, r)
-		return
-	}
-	if r.URL.Path == "/shelly" {
-		serveShelly(w, r)
-		return
-	}
-	if r.URL.Path == "/controller" {
-		serveSetup(w, r)
-		return
-	}
-	if r.Method == "POST" && r.URL.Path == "/key" {
-		mu.Lock()
-		v := state.Config.Device == virtualDevice || remoteReady()
-		mu.Unlock()
-		b := make([]byte, 8)
-		n, _ := io.ReadFull(io.LimitReader(r.Body, 8), b)
-		switch {
-		case !v:
-			http.Error(w, "Controller nicht verbunden oder Firmware älter als 1.1.0", 409)
-		case string(b[:n]) == "down" || string(b[:n]) == "up":
-			select {
-			case keyDown <- KeyEvent{string(b[:n]) == "down", time.Now()}:
-			default:
+	for _, id := range []string{"backups", "alarme"} {
+		for i := range menu {
+			if menu[i].ID == id && len(menu[i].Sub) > 0 {
+				return cut(i)
 			}
-			w.WriteHeader(204)
-		default:
-			http.Error(w, "down oder up", 400)
 		}
-		return
 	}
-	if r.Method != "GET" {
-		w.WriteHeader(405)
-		return
-	}
-	switch r.URL.Path {
-	case "/einstellungen":
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(editHTML)
-	case "/einrichten":
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(setupHTML)
-	case "/alarme":
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(alarmsHTML)
-	case "/alarmliste":
-		serveAlarms(w, r)
-	case "/display":
-		mu.Lock()
-		v := screen
-		if state.Config.Device != virtualDevice {
-			v = deviceScreen()
+	for i := len(menu) - 1; i >= 0; i-- {
+		if len(menu[i].Sub) > 0 {
+			return cut(i)
 		}
-		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(v)
-	case "/":
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(html)
-	case "/status":
-		mu.Lock()
-		v := state
-		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(v)
-	default:
-		http.NotFound(w, r)
 	}
+	return menu[:len(menu)-1]
 }
 func combine(fast, slow Snapshot) Snapshot {
 	s := Snapshot{Updated: time.Now(), f: fast.f}
@@ -251,42 +231,80 @@ func combine(fast, slow Snapshot) Snapshot {
 		s.Alarms = append(s.Alarms, v.Alarms...)
 		s.Notes = append(s.Notes, v.Notes...)
 	}
-	sort.Strings(s.Alarms)
-	s.Menu = buildMenu(s.f, s.Alarms)
+	sortAlarms(s.Alarms)
 	return s
 }
-func main() {
-	path := flag.String("config", "config.json", "Konfiguration")
-	demo := flag.Bool("demo", false, "Beispieldaten ohne USB")
-	flag.Parse()
-	f, err := os.Open(*path)
-	if err != nil {
-		log.Fatal(err)
+
+// loadConfig liest die Konfiguration. Unbekannte Felder (etwa von einer neueren Version) stören nicht.
+func loadConfig(path string) (c Config, e error) {
+	b, e := os.ReadFile(path)
+	if e != nil {
+		return c, e
 	}
-	var c Config
-	d := json.NewDecoder(f)
+	if e = json.Unmarshal(b, &c); e != nil {
+		return c, e
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	err = d.Decode(&c)
-	defaults(&c)
-	if err != nil || !valid(c) {
-		log.Fatal("Konfiguration ungueltig: ", err)
+	if e := d.Decode(new(Config)); e != nil {
+		log.Println("Konfiguration:", e)
 	}
-	f.Close()
+	defaults(&c)
+	if !valid(c) {
+		return c, errors.New("Werte außerhalb der Grenzen")
+	}
+	return c, nil
+}
+
+// defaultConfig: config.json im aktuellen Ordner, sonst neben dem Programm (für Aufrufe von Hand).
+func defaultConfig() string {
+	const name = "config.json"
+	if _, e := os.Stat(name); e != nil {
+		if exe, e := os.Executable(); e == nil {
+			return filepath.Join(filepath.Dir(exe), name)
+		}
+	}
+	return name
+}
+
+func main() {
+	path := flag.String("config", defaultConfig(), "Konfiguration")
+	demo := flag.Bool("demo", false, "Beispieldaten ohne USB")
+	demoSetup := flag.Bool("demo-setup", false, "wie -demo, beginnt aber mit der Ersteinrichtung und verlangt die Anmeldung")
+	reset := flag.Bool("reset-password", false, "Passwort löschen, die Webseite fragt danach nach einem neuen")
+	update := flag.String("update", "", "diese Version installieren (ruft die Webseite auf)")
+	flag.Parse()
 	configPath = *path
-	if *demo {
-		demoMode = true
+	if *reset {
+		if e := resetPassword(); e != nil {
+			log.Fatal(e)
+		}
+		fmt.Println("Passwort gelöscht. Webseite öffnen und ein neues festlegen.")
+		fmt.Println("Password removed. Open the web page and choose a new one.")
+		return
+	}
+	if *update != "" {
+		os.Exit(runInstaller(*update))
+	}
+	c, err := loadConfig(*path)
+	if err != nil {
+		log.Fatal("Konfiguration ungültig: ", err)
+	}
+	if *demo = *demo || *demoSetup; *demo {
+		demoMode, demoLogin = true, *demoSetup
 		demoConfig(&c)
 	}
 	state.Config = c
 	state.Version = version
 	if *demo {
-		state.USB = "Demo ohne USB"
+		state.USB = msg("virtual")
 		go demoLoop()
 		go link()
 	} else {
-		state.USB = "Warte auf Controller"
+		state.USB = msg("waiting")
 		go monitor()
 		go link()
+		go afterUpdate()
 	}
 	// Herunterfahren (systemd stop/reboot): Controller abmelden, damit er nicht Alarm schlägt
 	sig := make(chan os.Signal, 1)
@@ -298,6 +316,6 @@ func main() {
 		os.Exit(0)
 	}()
 	log.Println("Status auf", c.Listen)
-	srv := http.Server{Addr: c.Listen, Handler: http.HandlerFunc(serve), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := http.Server{Addr: c.Listen, Handler: handler(), ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }

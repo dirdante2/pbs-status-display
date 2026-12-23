@@ -48,6 +48,10 @@ assert v.lines(9, 9, m, False)[0].endswith("1/2 !1")
 assert v.lines(9, 9, m, True)[0].startswith("PBS OFFLINE")
 ok = UI(); ok.press(0, [0]); assert ok.lines(1, 1, [["ALARME", "OK", "", "", []]], False) == ["ALARME" + " " * 23 + "1/1", "OK"]
 long = UI(); long.update(0, ["x" * 50]); assert len(long.lines(1, 3999, m, False)[1]) == 32
+e = UI(); e.lang = "en"; e.update(0, ["ZFS"]); assert e.lines(1, 1, m, False)[3] == "1: Show"
+e.press(2, c2); assert e.lines(3, 3, m, False)[3] == "2: Acknowledge"
+e.press(4, c2); assert e.lines(5, 5, m, True)[1] == "Data outdated"
+e.lang = "xx"; assert e.lines(5, 5, m, True)[1] == "Daten veraltet"
 print('LINES OK')
 assert led_level(0, True, True) == 1 and led_level(200, True, True) == 0
 assert led_level(0, False, True) == 0 and led_level(2000, False, True) == 1 and 0 < led_level(1000, False, True) < 1

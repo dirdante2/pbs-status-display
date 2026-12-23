@@ -76,10 +76,10 @@ func fast(c Config, old *counters) Snapshot {
 	if hot > 0 {
 		temp = fmt.Sprintf("%.0fC", hot)
 		if hot >= float64(c.CPUAlarmC) {
-			s.alarm("CPU Temperatur")
+			s.alarm("cpu_temp")
 		}
 	} else {
-		s.note("CPU-Temperatur fehlt (coretemp)")
+		s.note("cpu_temp_missing")
 	}
 	for _, p := range glob("/sys/class/powercap/intel-rapl:*") {
 		if !strings.HasPrefix(read(p+"/name"), "package-") {
@@ -131,24 +131,24 @@ func fast(c Config, old *counters) Snapshot {
 		ram = fmt.Sprintf("%.0f%%", 100*used/m["MemTotal:"])
 		s.f.RAMUsed, s.f.RAMTotal = used, m["MemTotal:"]
 		if 100*used/m["MemTotal:"] >= float64(c.RAMPercent) {
-			s.alarm("RAM voll")
+			s.alarm("ram_full")
 		}
 	}
 	s.f.CPU, s.f.Temp, s.f.Power, s.f.RAM = cpu, temp, power, ram
 	s.f.RAMTemp, s.f.NICTemp = hwmonTemps()
 	for _, t := range s.f.RAMTemp {
 		if t.C >= float64(c.RAMTempC) {
-			s.alarm("RAM heiss " + t.Name)
+			s.alarm("ram_hot", t.Name)
 		}
 	}
 	for _, t := range s.f.NICTemp {
 		if t.C >= float64(c.NICTempC) {
-			s.alarm("Netzwerkkarte heiss " + t.Name)
+			s.alarm("nic_hot", t.Name)
 		}
 	}
 	s.f.Shelly = currentShelly()
 	if s.f.Shelly != nil && !s.f.Shelly.OK {
-		s.note("Shelly-Steckdose nicht erreichbar")
+		s.note("shelly_offline")
 	}
 	s.f.PoolIO = currentIO()
 	s.f.ARCSize, s.f.ARCMax = arc, max
@@ -173,7 +173,7 @@ func fast(c Config, old *counters) Snapshot {
 			}
 		}
 	} else {
-		s.note("Netzwerkschnittstelle fehlt")
+		s.note("iface_missing")
 	}
 	var up float64
 	fmt.Sscan(read("/proc/uptime"), &up)
@@ -198,9 +198,7 @@ func fast(c Config, old *counters) Snapshot {
 			if sp < 1000 {
 				x.Speed = fmt.Sprintf("%.0f Mbit/s", sp)
 			}
-			if read(p+"/duplex") == "half" {
-				x.Speed += " halb"
-			}
+			x.Half = read(p+"/duplex") == "half"
 		}
 		if m, e := os.Readlink(p + "/master"); e == nil {
 			x.Master = filepath.Base(m)
@@ -230,9 +228,9 @@ func fast(c Config, old *counters) Snapshot {
 	}
 	for _, name := range c.NICs {
 		if x, ok := present[name]; !ok {
-			s.alarm("Netzwerkkarte fehlt " + name)
+			s.alarm("nic_missing", name)
 		} else if !x.Up {
-			s.alarm("Netzwerkkarte ohne Link " + name)
+			s.alarm("nic_link", name)
 		}
 	}
 	*old = n
@@ -245,11 +243,14 @@ func monitor() {
 	go func() {
 		for {
 			ch <- slow(cfg())
-			time.Sleep(time.Minute)
+			select {
+			case <-recheck:
+			case <-time.After(time.Minute):
+			}
 		}
 	}()
 	var prev counters
-	aux := Snapshot{Notes: []string{"PBS und Datenträger werden geprüft"}}
+	aux := Snapshot{Notes: []Msg{msg("checking")}}
 	for {
 		select {
 		case aux = <-ch:
@@ -259,7 +260,11 @@ func monitor() {
 		mu.Lock()
 		state.Snapshot = s
 		mu.Unlock()
-		pause(activeEvery)
+		if aux.f.SlowDone {
+			pause(activeEvery)
+		} else {
+			time.Sleep(activeEvery) // auch im Sparbetrieb: Das Display wartet auf die erste vollständige Messung
+		}
 	}
 }
 func slow(c Config) Snapshot {
@@ -273,36 +278,36 @@ func slow(c Config) Snapshot {
 	if syscall.Statfs("/", &root) == nil && root.Blocks > 0 {
 		used := root.Blocks - root.Bfree
 		pct := 100 * float64(used) / float64(used+root.Bavail)
-		s.f.Root = &Store{Name: "/", Pct: pct, Free: fmt.Sprintf("%.1f GiB frei", float64(root.Bavail)*float64(root.Bsize)/(1<<30))}
+		s.f.Root = &Store{Name: "/", Pct: pct, Free: float64(root.Bavail) * float64(root.Bsize)}
 		if pct >= float64(c.RootFullPercent) {
-			s.alarm("System / voll")
+			s.alarm("root_full")
 		}
 	} else {
-		s.note("Systemplatte / nicht lesbar")
+		s.note("root_unreadable")
 	}
 	var stores []struct{ Name, Path string }
 	b, e := run("proxmox-backup-manager", "datastore", "list", "--output-format", "json")
 	if e != nil || json.Unmarshal(b, &stores) != nil {
-		s.note("PBS-Datastores nicht lesbar")
+		s.note("stores_unreadable")
 	} else {
 		for _, d := range stores {
 			var v syscall.Statfs_t
 			if syscall.Statfs(d.Path, &v) != nil || v.Blocks == 0 {
-				s.alarm("Store fehlt " + d.Name)
+				s.alarm("store_missing", d.Name)
 				s.f.Stores = append(s.f.Stores, Store{Name: d.Name, Missing: true})
 				continue
 			}
 			used := v.Blocks - v.Bfree
 			pct := 100 * float64(used) / float64(used+v.Bavail)
 			if pct >= float64(c.FullPercent) {
-				s.alarm("Store voll " + d.Name)
+				s.alarm("store_full", d.Name)
 			}
-			s.f.Stores = append(s.f.Stores, Store{Name: d.Name, Pct: pct, Free: fmt.Sprintf("%.2f TiB frei", float64(v.Bavail)*float64(v.Bsize)/(1<<40))})
+			s.f.Stores = append(s.f.Stores, Store{Name: d.Name, Pct: pct, Free: float64(v.Bavail) * float64(v.Bsize)})
 		}
 	}
 	b, e = run("proxmox-backup-manager", "task", "list", "--all", "true", "--limit", "1000", "--output-format", "json")
 	if e != nil {
-		s.note("PBS-Tasks nicht lesbar")
+		s.note("tasks_unreadable")
 	} else {
 		tasks(&s, b, time.Now().Unix()-int64(c.TaskHours)*3600)
 	}
@@ -318,40 +323,40 @@ func slow(c Config) Snapshot {
 			cp := num(strings.TrimSuffix(f[2], "%"))
 			s.f.Pools = append(s.f.Pools, Pool{Name: f[0], Health: f[1], Cap: f[2]})
 			if f[1] != "ONLINE" {
-				s.alarm("ZFS Zustand " + f[0] + " " + f[1])
+				s.alarm("pool_state", f[0]+" "+f[1])
 			}
 			if cp >= float64(c.PoolFullPercent) {
-				s.alarm("ZFS voll " + f[0])
+				s.alarm("pool_full", f[0])
 			}
 		}
 	} else {
-		s.note("ZFS nicht verfügbar")
+		s.note("zfs_missing")
 	}
 	if scans, e := poolScans(); e == nil {
 		for i := range s.f.Pools {
 			st := scans[s.f.Pools[i].Name]
 			s.f.Pools[i].Scan, s.f.Pools[i].Errors = st.Scan, st.Errors
 			if st.Bad {
-				s.alarm("ZFS Fehler " + s.f.Pools[i].Name)
+				s.alarm("pool_error", s.f.Pools[i].Name)
 			}
 		}
 	} else if len(seen) > 0 {
-		s.note("ZFS-Scan-Status nicht lesbar")
+		s.note("scan_unreadable")
 	}
 	for _, name := range c.Pools {
 		if !seen[name] {
-			s.alarm("Pool fehlt " + name)
-			s.f.Pools = append(s.f.Pools, Pool{Name: name, Health: "FEHLT"})
+			s.alarm("pool_missing", name)
+			s.f.Pools = append(s.f.Pools, Pool{Name: name, Health: missing})
 		}
 	}
 	if len(c.Disks) == 0 {
-		s.note("SMART inaktiv – Disks in config.json eintragen")
+		s.note("no_disks")
 	}
 	for _, dev := range c.Disks {
 		id := filepath.Base(dev)
 		if _, err := os.Stat(dev); err != nil {
-			s.alarm("Disk fehlt " + id)
-			s.f.Disks = append(s.f.Disks, Disk{id, "FEHLT", "--"})
+			s.alarm("disk_missing", id)
+			s.f.Disks = append(s.f.Disks, Disk{id, missing, "--"})
 			continue
 		}
 		b, _ := run("smartctl", "-n", "standby", "-j", "-H", "-A", dev)
@@ -361,7 +366,7 @@ func slow(c Config) Snapshot {
 			Power       struct{ Name string } `json:"power_mode"`
 		}
 		if json.Unmarshal(b, &d) != nil {
-			s.note("SMART nicht lesbar: " + id)
+			s.note("smart_unreadable", id)
 			s.f.Disks = append(s.f.Disks, Disk{id, "--", "--"})
 			continue
 		}
@@ -369,18 +374,18 @@ func slow(c Config) Snapshot {
 		if d.Smart.Passed != nil {
 			health = "OK"
 			if !*d.Smart.Passed {
-				health = "FEHLER"
-				s.alarm("SMART " + id)
+				health = diskFailed
+				s.alarm("smart", id)
 			}
 		} else if d.Power.Name != "" {
 			health = d.Power.Name
 		} else {
-			s.note("SMART unbekannt: " + id)
+			s.note("smart_unknown", id)
 		}
 		if v := d.Temperature.Current; v != nil {
 			t = fmt.Sprintf("%dC", *v)
 			if *v >= c.DiskAlarmC {
-				s.alarm("Disk heiss " + id)
+				s.alarm("disk_hot", id)
 			}
 		}
 		s.f.Disks = append(s.f.Disks, Disk{id, health, t})

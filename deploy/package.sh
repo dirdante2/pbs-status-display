@@ -6,6 +6,8 @@ V=${1:?Version fehlt}
 O=$PWD/dist/pbsdisplay
 mkdir -p dist
 go vet ./...
+GOOS=windows go build -o /dev/null ./service
+! command -v node >/dev/null || for f in service/web/js/*.js; do node --check --input-type=module < "$f"; done
 go test ./...
 (cd firmware && PYTHONDONTWRITEBYTECODE=1 python3 test_ui.py)
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$V" -o "$O" ./service

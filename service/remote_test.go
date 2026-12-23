@@ -35,12 +35,12 @@ func TestRemoteWeb(t *testing.T) {
 	defer func() { mu.Lock(); state = old; mu.Unlock() }()
 	press := func() int {
 		w := httptest.NewRecorder()
-		serve(w, httptest.NewRequest("POST", "/key", strings.NewReader("down")))
+		postKey(w, httptest.NewRequest("POST", "/api/key", strings.NewReader(`{"Down":true}`)))
 		return w.Code
 	}
 	show := func() string {
 		w := httptest.NewRecorder()
-		serve(w, httptest.NewRequest("GET", "/display", nil))
+		getDisplay(w, httptest.NewRequest("GET", "/api/display", nil))
 		return w.Body.String()
 	}
 	if press() != 409 || !strings.Contains(show(), "nicht verbunden") {
@@ -50,7 +50,7 @@ func TestRemoteWeb(t *testing.T) {
 	if press() != 409 || !strings.Contains(show(), "Firmware aktualisieren") {
 		t.Fatal("alte Firmware")
 	}
-	if !reply(`{"display":true,"blink":true,"pending":["ZFS"],"page":-1,"sub":-1,"version":"1.1.0","remote":true,"lines":["ALARM 1/1","ZFS","","1: Anzeigen"]}`) {
+	if !reply(`{"display":true,"blink":true,"pending":["ZFS"],"page":-1,"sub":-1,"version":"1.1.0","remote":true,"lines":["ALARM 1/1","ZFS","","1: Anzeigen"]}`, true, msg("connected")) {
 		t.Fatal("reply")
 	}
 	if press() != 204 || !(<-keyDown).Down || !strings.Contains(show(), "1: Anzeigen") {
