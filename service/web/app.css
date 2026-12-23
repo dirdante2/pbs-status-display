@@ -242,7 +242,25 @@ dialog .btns{margin-top:1.25rem;justify-content:flex-end}
 @media (max-width:480px){.plate{grid-template-columns:minmax(0,1fr);justify-items:center;gap:1.5rem;padding-bottom:1.75rem}.gate .plate{padding:1rem}.push{width:5.5rem;height:5.5rem}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}.push.backup{animation:none;--led:#a8352c}.push.alarm{animation-duration:1.5s}}
 
+/* Hauptseite links, ihre Unterseiten abgesetzt daneben (schmal: darunter eingerückt) */
+.menupage{display:grid;grid-template-columns:minmax(0,20rem) minmax(0,1fr);gap:1.5rem;align-items:start}
+.menupage .cap{display:flex;gap:.5rem;align-items:center;justify-content:space-between;margin-top:.5rem}
+.menupage .main .cap{font-size:1.125rem;font-weight:650}
+.subs{padding:.9rem 1rem 1rem;border-left:4px solid var(--accent);border-radius:0 var(--radius) var(--radius) 0;background:var(--raised)}
+.subs h3{display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:baseline;margin-bottom:.75rem}
+.subs h3 .small{font-weight:400}
+.subs .previews{grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr));gap:1rem .9rem}
+.subs .cap{font-size:.9375rem}
+.menupage .oled{border-width:5px;outline:1px solid var(--plate-edge)}
+.menupage .now .oled{outline:3px solid var(--accent)}
+.menupage .off .oled{opacity:.35}
+@media (max-width:1050px){.menupage{grid-template-columns:minmax(0,1fr);gap:1rem}.subs{margin-left:1rem}}
+
 /* Feinheiten */
+.item .oled{flex:none;width:17rem;border-width:5px}
+.item.off .oled{opacity:.35}
+.sort .sort .oled{width:15rem}
+@media (max-width:640px){.item{flex-wrap:wrap;padding-bottom:.6rem}.item .oled,.sort .sort .oled{order:9;width:100%}.sort .sort{padding-left:.5rem}}
 .head>.btns{flex:0 0 auto}
 .steps>li>div>div{display:grid;gap:.75rem;justify-items:start;width:100%}
 .steps>li>div>div>*{max-width:100%}
@@ -255,3 +273,4 @@ dialog .btns{margin-top:1.25rem;justify-content:flex-end}
 }
 @media (max-width:640px){.limits .field{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:420px){.topbar .brand img{display:none}}
+html:has(.savebar){scroll-padding-bottom:calc(var(--nav,0px) + 6rem)}

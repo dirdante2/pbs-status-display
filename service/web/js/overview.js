@@ -47,7 +47,6 @@ const serverTile = s => {
     [t('cpu.cores'), f.Cores ? t('cpu.count', { c: f.Cores, t: f.Threads }) : t('na')],
     [t('cpu.clock'), f.ClockMax ? `${num(f.Clock)} / ${num(f.ClockMax)} GHz` : t('na')],
     [t('cpu.power'), value(f.Power)],
-    [t('ram.percent'), value(f.RAM)],
     [t('ram.arc'), f.ARCSize ? t('arc.value', { a: bytes(f.ARCSize), b: bytes(f.ARCMax) }) : t('na')],
     ...(f.RAMTemp ?? []).map(x => [t('ram.module', { n: x.Name }), hot('ram_hot', `${num(x.C, 0)} °C`)]),
     f.Shelly?.OK && [t('energy'), `${num(f.Shelly.Wh / 1000)} kWh, ${num(f.Shelly.V, 0)} V`]])))]
@@ -171,7 +170,7 @@ export default function overview(box, app) {
       key.disabled = !s.Remote
       const text = s.Remote ? t('display.help', { s: s.IdleSeconds }) : message({ Code: 'no_remote' })
       if (hint.textContent != text) hint.textContent = text
-      stamp.textContent = t('measured', { time: time(s.Updated) })
+      stamp.textContent = t('measured', { time: time(s.Updated) }) + ' ' + t('recheck.text')
     },
     connection(ok) { if (!ok) { draw(oled, ['PBS DISPLAY', t('display.lost'), '', '']); last = null; key.disabled = true; tone(false) } },
     close() {

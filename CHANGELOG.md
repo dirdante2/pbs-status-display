@@ -1,5 +1,11 @@
 # Changelog
 
+## Unveröffentlicht
+- neu: Vorschau jeder Seite beim Anordnen, mit neuer Seitenzahl
+- geändert: Haupt- und Unterseiten in der Seitenansicht klar getrennt
+- geändert: „Jetzt prüfen“ auf der Übersicht ist erklärt
+- geändert: Arbeitsspeicher steht nur noch einmal in der Server-Kachel
+
 ## 0.4.0 – 2026-12-23
 - neu: Weboberfläche komplett neu, für Handy und PC, hell/dunkel, Deutsch und Englisch
 - neu: Übersicht mit Gesamtzustand, Alarm bestätigen und Kacheln je Bereich

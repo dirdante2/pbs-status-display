@@ -15,12 +15,11 @@ export async function pages(box) {
   }
   d.Pages.forEach(p => {
     const at = shown.indexOf(p), subs = (p.Sub ?? []).filter(s => !p.Hidden && !s.Hidden)
-    grids.push(h('section', h('h2.sr', names.page(p.ID)), h('ul.previews',
-      shot(p, at < 0 ? '' : `${at + 1}/${shown.length}`, subs.length > 0, p.Hidden, `${at}/-1`),
-      (p.Sub ?? []).map(s => { const j = subs.indexOf(s); return shot(s, j < 0 ? '' : `${at + 1}>${j + 1}/${subs.length}`, false, j < 0, j < 0 ? s.ID : `${at}/${j}`) }))))
+    const main = shot(p, at < 0 ? '' : `${at + 1}/${shown.length}`, subs.length > 0, p.Hidden, `${at}/-1`)
+    const under = (p.Sub ?? []).map(s => { const j = subs.indexOf(s); return shot(s, j < 0 ? '' : `${at + 1}>${j + 1}/${subs.length}`, false, j < 0, j < 0 ? s.ID : `${at}/${j}`) })
+    grids.push(h('section.panel.menupage', h('ul.main', main), under.length > 0 && h('div.subs', h('h3', t('pages.under'), h('span.small.muted', t('pages.hold'))), h('ul.previews', under))))
   })
   box.append(head(t('nav.pages'), t('pages.text'), link('edit', t('pages.edit'), '#/pages/edit', '.main')), h('div.stack', !d.Ready && note('info', h('p', t('pages.wait'))), grids))
-  box.lastChild.style.gap = '2rem'
   return {
     status(s) {
       const p = s.Panel, now = p?.Display && p.Page >= 0 ? frames[`${p.Page}/${p.Sub}`] : null
@@ -32,7 +31,21 @@ export async function pages(box) {
 export async function arrange(box, app) {
   const d = await get('pages')
   const say = h('p.sr', { 'aria-live': 'polite' }), err = h('p.err', { role: 'alert' })
-  const touch = () => { app.dirty = true }
+  const shots = new Map() // Zeile → Vorschau
+  const touch = () => { app.dirty = true; number() }
+  const visible = l => l.hasAttribute('data-fixed') || l.querySelector(':scope>.item .switch').getAttribute('aria-checked') == 'true'
+  // Vorschau zeichnen, die Seitenzahl folgt der neuen Reihenfolge
+  function number() {
+    const rows = [...list.children], on = rows.filter(visible)
+    for (const li of rows) {
+      const at = on.indexOf(li) + 1, subs = [...li.querySelectorAll('ol>li')], shown = at ? subs.filter(visible) : []
+      draw(shots.get(li).c, pageLines(shots.get(li).p, at ? `${at}/${on.length}` : '', shown.length > 0))
+      for (const s of subs) {
+        const j = shown.indexOf(s) + 1
+        draw(shots.get(s).c, pageLines(shots.get(s).p, j ? `${at}>${j}/${shown.length}` : '', false))
+      }
+    }
+  }
 
   function moved(li) {
     touch()
@@ -57,14 +70,20 @@ export async function arrange(box, app) {
   }
   function item(p) {
     const name = names.page(p.ID), subs = (p.Sub ?? []).filter(s => !s.Fixed)
-    if (p.Fixed) return h('li', { 'data-fixed': '' }, h('div.item', h('span.iconbtn', icon('lock')), h('div.name', name, h('p.small.muted', t('pages.first')))))
+    const c = canvas(`${name}: ${p.Lines.filter(Boolean).join(', ')}`)
+    if (p.Fixed) {
+      const li = h('li', { 'data-fixed': '' }, h('div.item', h('span.iconbtn', icon('lock')), c, h('div.name', name, h('p.small.muted', t('pages.first')))))
+      shots.set(li, { c, p })
+      return li
+    }
     const li = h('li', { 'data-id': p.ID, 'data-name': name })
+    shots.set(li, { c, p })
     const grip = h('button.iconbtn.grip', { type: 'button', 'aria-label': t('sort.grip', { name }), title: t('sort.title'),
       onkeydown: e => { const by = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (by) { e.preventDefault(); step(li, by, grip) } } }, icon('grip'))
     const arrow = (cls, by, label) => { const b = h('button.iconbtn.' + cls, { type: 'button', 'aria-label': label, title: label, onclick: () => step(li, by, b) }, icon(cls)); return b }
     const sw = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(!p.Hidden), 'aria-label': t('sort.show', { name }), title: t('sort.show', { name }),
       onclick: () => { const on = sw.getAttribute('aria-checked') != 'true'; sw.setAttribute('aria-checked', String(on)); row.classList.toggle('off', !on); touch() } })
-    const row = h('div.item' + (p.Hidden ? '.off' : ''), grip, h('div.name', name), arrow('up', -1, t('sort.up', { name })), arrow('down', 1, t('sort.down', { name })), sw)
+    const row = h('div.item' + (p.Hidden ? '.off' : ''), grip, c, h('div.name', name), arrow('up', -1, t('sort.up', { name })), arrow('down', 1, t('sort.down', { name })), sw)
     li.append(row)
     if (subs.length) {
       const list = h('ol.sort', { hidden: true }, subs.map(s => item(s)))
@@ -79,6 +98,7 @@ export async function arrange(box, app) {
   const list = h('ol.sort', d.Pages.map(p => item(p)))
   sortable(list, moved)
   ends(list)
+  number()
 
   const save = button('check', t('save'), () => busy(save, err, async () => {
     const all = [...list.querySelectorAll('li[data-id]')]
