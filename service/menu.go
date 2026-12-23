@@ -215,8 +215,8 @@ func buildMenu(f Facts, alarms []string) []Menu {
 		if x.Up {
 			link = "AKTIV " + dash(x.Speed)
 		}
-		nics = append(nics, pg(title, link, "IN "+x.In+"  OUT "+x.Out+" Mb/s", "Temperatur "+x.Temp),
-			pg("NIC "+x.Name+" SEIT START", "IN  "+traffic(x.RX), "OUT "+traffic(x.TX), "seit "+dash(f.Up)))
+		nics = append(nics, pg(title, fmt.Sprintf("%-*s%s", 32-len(x.Temp), link, x.Temp), // Temperatur rechtsbündig, 32 Zeichen je Zeile
+			"IN "+x.In+"  OUT "+x.Out+" Mb/s", "IN "+traffic(x.RX)+"  OUT "+traffic(x.TX)))
 	}
 	m = append(m, Menu{pg("NETZ GESAMT", "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 

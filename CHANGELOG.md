@@ -3,7 +3,7 @@
 ## Unveröffentlicht
 - neu: Knopf und Anzeige auf der Webseite auch mit echtem Controller (Firmware 1.1.0)
 - geändert: Netz-Hauptseite zeigt die Summe aller Netzwerkkarten
-- neu: je Netzwerkkarte eine Seite mit IN/OUT seit Systemstart
+- neu: je Netzwerkkarte IN/OUT gesamt seit Systemstart, Temperatur rechts oben
 - geändert: RAM mit Gesamtgröße, ZFS-ARC unter 1 GiB in MiB und mit Obergrenze
 - behoben: kurze Klicks gingen beim virtuellen Display bei dunkler Anzeige verloren
 - geändert: behobene, noch nicht quittierte Alarme sind als behoben gekennzeichnet

@@ -54,8 +54,6 @@ def snapshot(ms):
              sub=[page("DISK", name, "SMART OK", "Temperatur %dC" % t)
                   for name, t in zip(("HDD 8TB SN0001", "HDD 8TB SN0002", "NVMe 500GB SN0003"), disks)]),
         menu("NETZ GESAMT", ip, "IN  %d Mb/s" % rx, "OUT %d Mb/s" % tx, [
-            page("enp1s0", "2.5 Gbit/s  bond0", "IN %d  OUT %d Mb/s" % (rx, tx), "Temperatur 52C"),
-            page("enp1s0 SEIT START", "IN  1.84 TiB", "OUT 212.6 GiB", "seit " + uptime),
-            page("enp2s0", "1 Gbit/s  bond0", "IN 0  OUT 0 Mb/s", "Temperatur 49C"),
-            page("enp2s0 SEIT START", "IN  312.0 MiB", "OUT 4.0 MiB", "seit " + uptime)])
+            page("enp1s0", "2.5 Gbit/s  bond0            52C", "IN %d  OUT %d Mb/s" % (rx, tx), "IN 1.84 TiB  OUT 212.6 GiB"),
+            page("enp2s0", "1 Gbit/s  bond0              49C", "IN 0  OUT 0 Mb/s", "IN 312.0 MiB  OUT 4.0 MiB")])
     ], busy
