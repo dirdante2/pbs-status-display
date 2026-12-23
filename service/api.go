@@ -236,7 +236,7 @@ func getStatus(w http.ResponseWriter, r *http.Request) {
 	s, c, panel := state.Snapshot, state.Config, state.Panel
 	v := map[string]interface{}{"Updated": s.Updated, "Facts": s.f, "Notes": s.Notes, "Alarms": alarmStates(), "Panel": panel,
 		"USB": state.USB, "Device": c.Device, "Remote": c.Device == virtualDevice || remoteReady(), "Version": state.Version,
-		"Firmware": firmwareState(), "Language": c.lang(), "IdleSeconds": c.IdleSeconds, "TaskHours": c.TaskHours}
+		"Firmware": firmwareState(), "Language": c.lang(), "Average": c.Average, "IdleSeconds": c.IdleSeconds, "TaskHours": c.TaskHours}
 	mu.Unlock()
 	v["Pages"] = arrange(buildMenu(s.f, s.Alarms, c.lang()), c)
 	v["Update"] = updateBadge()

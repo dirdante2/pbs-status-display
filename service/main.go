@@ -29,6 +29,7 @@ type Config struct {
 	RootFullPercent, PoolFullPercent, RAMPercent                                             int
 	RAMTempC, NICTempC                                                                       int
 	Language                                                                                 string   `json:",omitempty"` // de oder en, leer = de
+	Average                                                                                  bool     `json:",omitempty"` // Durchschnitt über 10 Sekunden statt Live-Werten
 	Order, Hidden                                                                            []string `json:",omitempty"` // Seiten-IDs: Reihenfolge und ausgeblendete
 }
 

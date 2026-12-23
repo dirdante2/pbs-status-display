@@ -183,7 +183,7 @@ export default function overview(box, app) {
       key.disabled = !s.Remote
       const text = s.Remote ? t('display.help', { s: s.IdleSeconds }) : message({ Code: 'no_remote' })
       if (hint.textContent != text) hint.textContent = text
-      stamp.textContent = t('measured', { time: time(s.Updated) }) + ' ' + t('recheck.text')
+      stamp.textContent = t('measured', { time: time(s.Updated) }) + ' ' + (s.Average ? t('values.note') + ' ' : '') + t('recheck.text')
     },
     connection(ok) { if (!ok) { draw(oled, ['PBS DISPLAY', t('display.lost'), '', '']); last = null; key.disabled = true; tone(false) } },
     close() {

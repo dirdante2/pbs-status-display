@@ -62,6 +62,9 @@ func demoLoop() {
 
 func demoSnapshot(t time.Duration) Snapshot {
 	w := math.Sin(t.Seconds() / 7)
+	if cfg().Average { // Mittelwert der Schwingung über die letzten 10 s
+		w = 0.7 * (math.Cos((t.Seconds()-10)/7) - math.Cos(t.Seconds()/7))
+	}
 	f := Facts{
 		CPU: fmt.Sprintf("%.0f%%", 9+4*w), Cores: 4, Threads: 8, ClockMax: 3.3, Clock: 2.1 + 0.4*w, Temp: "41C", Power: "3.2W", RAM: "38%", RAMUsed: 11.9 * (1 << 30), RAMTotal: 31.3 * (1 << 30), ARCSize: 11.6 * (1 << 30), ARCMax: 15.6 * (1 << 30),
 		Iface: "bond0", IP: "192.0.2.10", In: "3.1 Mb/s", Out: "0.4 Mb/s", Up: "23d 04h 12m",

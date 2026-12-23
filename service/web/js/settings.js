@@ -34,15 +34,16 @@ export async function display(box) {
   const { Config: c } = await get('config')
   box.append(up(), head(t('set.display'), t('set.display.text')), h('div.stack',
     panel('sun', t('look'), h('div.btns.prefs', prefs()), h('p.muted.small', t('look.text'))),
-    panel('display', t('times'), pairs([[t('idle'), t('seconds', { n: c.IdleSeconds })], [t('alarmtime'), t('seconds', { n: c.AlarmSeconds })]]), h('div.btns', link('edit', t('edit'), '#/settings/display/edit')))))
+    panel('display', t('times'), pairs([[t('idle'), t('seconds', { n: c.IdleSeconds })], [t('alarmtime'), t('seconds', { n: c.AlarmSeconds })], [t('values'), c.Average ? t('values.average') : t('values.live')]]), h('div.btns', link('edit', t('edit'), '#/settings/display/edit')))))
   box.querySelector('dl').style.marginBottom = '1rem'
 }
 export async function displayEdit(box, app) {
   const { Config: c } = await get('config')
   box.append(back('#/settings/display', t('set.display')), head(t('times')), editor(app, 'settings/display',
-    f => ({ IdleSeconds: f.IdleSeconds.valueAsNumber, AlarmSeconds: f.AlarmSeconds.valueAsNumber }),
+    f => ({ IdleSeconds: f.IdleSeconds.valueAsNumber, AlarmSeconds: f.AlarmSeconds.valueAsNumber, Average: f.Average.value == 'true' }),
     field(t('idle'), number('IdleSeconds', c.IdleSeconds, 1, 3600, t('unit.seconds')), t('idle.help')),
-    field(t('alarmtime'), number('AlarmSeconds', c.AlarmSeconds, 1, 600, t('unit.seconds')), t('alarmtime.help'))))
+    field(t('alarmtime'), number('AlarmSeconds', c.AlarmSeconds, 1, 600, t('unit.seconds')), t('alarmtime.help')),
+    field(t('values'), choose('Average', [['false', t('values.live')], ['true', t('values.average')]], Boolean(c.Average)), t('values.help'))))
 }
 
 export async function watch(box) {

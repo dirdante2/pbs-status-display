@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,6 +21,28 @@ type counters struct {
 	total, idle, energy float64
 	nic                 map[string][2]float64
 	at                  time.Time
+}
+
+// pickCounters wählt den Vergleichsstand: live den letzten, für den Durchschnitt den, der 10 Sekunden am nächsten kommt.
+func pickCounters(hist []counters, now time.Time, average bool) counters {
+	if len(hist) == 0 {
+		return counters{}
+	}
+	best := hist[len(hist)-1]
+	if average {
+		off := func(c counters) time.Duration { return (now.Sub(c.at) - averageSpan).Abs() }
+		for _, c := range hist {
+			if off(c) < off(best) {
+				best = c
+			}
+		}
+	}
+	return best
+}
+
+// trimCounters behält, was für den nächsten Durchschnitt noch in Frage kommt.
+func trimCounters(hist []counters, now time.Time) []counters {
+	return slices.DeleteFunc(hist, func(c counters) bool { return now.Sub(c.at) > averageSpan+3*activeEvery })
 }
 
 // cpuInfo liest physische Kerne, Threads, Höchsttakt und mittleren aktuellen Takt (GHz) aus sysfs.
@@ -249,14 +272,20 @@ func monitor() {
 			}
 		}
 	}()
-	var prev counters
+	var hist []counters
+	gauges := smoother{}
 	aux := Snapshot{Notes: []Msg{msg("checking")}}
 	for {
 		select {
 		case aux = <-ch:
 		default:
 		}
-		s := combine(fast(cfg(), &prev), aux)
+		c, now := cfg(), time.Now()
+		stand := pickCounters(hist, now, c.Average)
+		f := fast(c, &stand)
+		gauges.apply(&f.f, c.Average, now)
+		hist = append(trimCounters(hist, now), stand)
+		s := combine(f, aux)
 		mu.Lock()
 		state.Snapshot = s
 		mu.Unlock()

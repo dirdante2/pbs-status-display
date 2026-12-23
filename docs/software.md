@@ -93,6 +93,7 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `Disks` | auto | expected disks, `/dev/disk/by-id/…`; new internal disks (`ata-`, `nvme-`, `scsi-`) are added automatically |
 | `Ignored` | `[]` | disks deselected on the web page; never re-added |
 | `NICs` / `IgnoredNICs` | auto | same for physical network cards |
+| `Average` | `false` | `true`: CPU load, clock, power, network and pool rates as an average over 10 s instead of live values |
 | `IdleSeconds` | 60 | display timeout |
 | `AlarmSeconds` | 60 | alarm display and buzzer duration |
 | `OfflineSeconds` | 20 | connection alarm after this time without data |
