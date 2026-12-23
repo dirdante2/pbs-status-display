@@ -103,23 +103,22 @@ function networkTile(s) {
   const f = s.Facts, cards = f.NICs ?? []
   const total = b => b < 0 ? t('na') : bytes(b)
   const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(Mb\/s)?$/, 'Mb/s'))
-  const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), rate(v))
+  // Die Einheit steht nur beim zweiten Wert, wenn beide da sind
+  const short = (v, next) => v != '--' && next != '--' ? num(Number(v)) : rate(v)
+  const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), v)
   const bad = x => alarmed(s, 'nic_link', x.Name)
-  const ips = x => h('span.muted', x.IPs?.join(', ') || t('net.noip'))
   const role = x => x.Up && x.Bond && h('span.chip' + (x.Bond == 'active' ? '.ok' : ''), t(x.Bond == 'active' ? 'net.active' : 'net.passive'))
-  const speeds = x => x.Up ? h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out)) : h('p.flow' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))
-  const extra = (x, master) => pairs([
-    x.Up && [t('net.speed'), `${x.Speed ? value(x.Speed.replace(' ', '')) : t('na')}${x.Half ? ' ' + t('net.half') : ''}`],
-    master && [t('net.master'), master], [t('net.temp'), h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp))],
-    [t('net.rx'), total(x.RX)], [t('net.tx'), total(x.TX)]], '.small')
+  const speed = x => x.Up ? h('span', x.Speed ? value(x.Speed.replace(' ', '')) : t('na'), x.Half && ' ' + t('net.half')) : h('span' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))
+  // Je Karte drei kurze Zeilen: Name und Link, Verkehr mit Status und Temperatur, Menge seit dem Start
+  const card = x => h('div.nic', h('p', h('span.who', h('strong', x.Name), x.Master && h('span.muted', `(${x.Master})`)), speed(x)),
+    (x.Up || x.Temp != '--') && h('p', x.Up ? h('span.flow', flow('down', t('net.in'), short(x.In, x.Out)), flow('up', t('net.out'), rate(x.Out))) : h('span'), role(x), x.Temp != '--' && h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : '.muted'), value(x.Temp))),
+    h('p.small.muted', h('span', t('net.since')), h('span.flow', flow('down', t('net.in'), total(x.RX)), flow('up', t('net.out'), total(x.TX)))))
   // Karten eines Verbunds teilen sich die Adresse: Sie steht einmal beim Verbund
   const byMaster = {}
   for (const x of cards) (byMaster[x.Master ? `${x.Master} ${x.IPs}` : `/${x.Name}`] ??= []).push(x)
   const groups = Object.values(byMaster)
   return panel('network', t('group.network'), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
-    groups.length > 0 && details(t('more'), h('ul.rows', groups.map(g => g.length > 1
-      ? h('li', h('strong', g[0].Master), ips(g[0]), h('ul.members', g.map(x => h('li', h('strong', x.Name), role(x), speeds(x), extra(x)))))
-      : h('li', h('strong', g[0].Name, ' ', role(g[0])), ips(g[0]), speeds(g[0]), extra(g[0], g[0].Master))))))
+    groups.length > 0 && details(t('more'), h('div.nics', groups.map(g => h('div', g.map(card), h('div.nic', h('p', h('span.muted', t('address')), h('span', g[0].IPs?.join(', ') || t('net.noip')))))))))
 }
 
 export default function overview(box, app) {
