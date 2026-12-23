@@ -147,7 +147,7 @@
     {
      "Title": "NIC enp1s0 (bond0)",
      "Lines": [
-      "AKTIV 2.5 Gbit/s             52C",
+      "PASSIV 2.5 Gbit/s            52C",
       "IN 0.0  OUT 0.0 Mb/s",
       "IN 312.0 MiB  OUT 4.0 MiB"
      ]

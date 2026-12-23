@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 - neu: Netzwerk-Kachel zeigt je Netzwerkkarte IP-Adresse, Empfangen und Senden, oben die Summe aller Karten
+- neu: Karten im Bond stehen zusammen mit einer IP-Adresse und dem Status Aktiv oder Passiv, auch am Display
 - neu: Messwerte wahlweise live oder als Durchschnitt über 10 Sekunden
 - neu: Seite Backups zeigt alle aktiven Jobs mit Laufzeit, je Job eine Unterseite
 - neu: „Läuft gerade“ auf der Übersicht nennt die Laufzeit

@@ -297,3 +297,5 @@ html:has(.savebar){scroll-padding-bottom:calc(var(--nav,0px) + 6rem)}
 .flow>span{display:inline-flex;align-items:center;gap:.35rem}
 .flow .i{width:1rem;height:1rem;color:var(--muted)}
 .t-network .more .pairs{flex-basis:100%}
+.members{flex-basis:100%;display:grid;gap:.6rem;margin-top:.25rem;padding-left:.75rem;border-left:2px solid var(--line)}
+.members li{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:center;justify-content:space-between}

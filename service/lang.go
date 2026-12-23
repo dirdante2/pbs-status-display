@@ -64,6 +64,7 @@ var englishText = map[string]string{
 	"%d Disks, SMART OK %d":           "%d disks, SMART OK %d",
 	"max. Temperatur ":                "max. temperature ",
 	"KEIN LINK":                       "NO LINK",
+	"PASSIV ":                         "STANDBY ",
 	"AKTIV ":                          "UP ",
 	"%s halb":                         "%s half",
 	"NETZ GESAMT":                     "NETWORK TOTAL",

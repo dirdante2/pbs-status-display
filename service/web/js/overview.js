@@ -105,9 +105,17 @@ function networkTile(s) {
   const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(Mb\/s)?$/, 'Mb/s'))
   const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), rate(v))
   const bad = x => alarmed(s, 'nic_link', x.Name)
+  const ips = x => h('span.muted', x.IPs?.join(', ') || t('net.noip'))
+  const role = x => x.Up && x.Bond && h('span.chip' + (x.Bond == 'active' ? '.ok' : ''), t(x.Bond == 'active' ? 'net.active' : 'net.passive'))
+  const speeds = x => x.Up ? h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out)) : h('p.flow' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))
+  // Karten eines Verbunds teilen sich die Adresse: Sie steht einmal beim Verbund
+  const byMaster = {}
+  for (const x of cards) (byMaster[x.Master ? `${x.Master} ${x.IPs}` : `/${x.Name}`] ??= []).push(x)
+  const groups = Object.values(byMaster)
   return panel('network', t('group.network'), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
-    cards.length > 0 && h('ul.rows.cards', cards.map(x => h('li', h('strong', x.Name), h('span.muted', x.IPs?.join(', ') || t('net.noip')),
-      x.Up ? h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out)) : h('p.flow' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))))),
+    groups.length > 0 && h('ul.rows.cards', groups.map(g => g.length > 1
+      ? h('li', h('strong', g[0].Master), ips(g[0]), h('ul.members', g.map(x => h('li', h('span', x.Name), role(x), speeds(x)))))
+      : h('li', h('strong', g[0].Name, ' ', role(g[0])), ips(g[0]), speeds(g[0])))),
     cards.length > 0 && details(t('more'), h('ul.rows', cards.map(x => h('li', h('strong', x.Name), pairs([
       [t('net.speed'), x.Up ? `${x.Speed ? value(x.Speed.replace(' ', '')) : t('na')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink')],
       x.Master && [t('net.master'), x.Master], [t('net.temp'), h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp))],

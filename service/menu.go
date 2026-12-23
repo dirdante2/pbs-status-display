@@ -35,6 +35,7 @@ type Disk struct{ ID, Health, Temp string } // Health: OK, diskFailed, missing, 
 type NIC struct {
 	Name, Speed, Master, In, Out, Temp string
 	IPs                                []string // IPv4, bei Bond oder Bridge deren Adresse
+	Bond                               string   // im Bond: active oder backup (passiv), sonst leer
 	Up, Half                           bool
 	RX, TX                             float64 // Byte seit Systemstart, <0 = nicht lesbar
 }
@@ -292,7 +293,11 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 		}
 		link := t("KEIN LINK")
 		if x.Up {
-			link = t("AKTIV ") + dash(x.Speed)
+			state := t("AKTIV ")
+			if x.Bond == "backup" {
+				state = t("PASSIV ")
+			}
+			link = state + dash(x.Speed)
 			if x.Half {
 				link = tf("%s halb", link)
 			}

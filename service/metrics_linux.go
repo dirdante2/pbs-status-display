@@ -251,6 +251,7 @@ func fast(c Config, old *counters) Snapshot {
 		if m, e := os.Readlink(p + "/master"); e == nil {
 			x.Master = filepath.Base(m)
 		}
+		x.Bond = read(p + "/bonding_slave/state")
 		x.IPs = nicIPs("/sys/class/net", name, ipv4)
 		if t, ok := temps[name]; ok {
 			x.Temp = fmt.Sprintf("%.0fC", t)
