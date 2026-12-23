@@ -287,3 +287,4 @@ html:has(.savebar){scroll-padding-bottom:calc(var(--nav,0px) + 6rem)}
 .activity{margin-bottom:1rem}
 .activity .rows{margin-top:-.4rem}
 .activity .rows>li{padding:.45rem 0}
+.versions{font-size:1.125rem}

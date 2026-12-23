@@ -1,5 +1,8 @@
 # Changelog
 
+## Unveröffentlicht
+- geändert: Update-Seite zeigt neue und installierte Version mit Update-Knopf ganz oben
+
 ## 0.5.0 – 2026-12-23
 - neu: Weboberfläche komplett neu, für Handy und PC, hell/dunkel, Deutsch und Englisch
 - neu: Übersicht mit Gesamtzustand, Alarm bestätigen und Kacheln je Bereich

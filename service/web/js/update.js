@@ -40,14 +40,16 @@ export default async function update(box, app) {
     // Aufgeklappt: die laufende Version samt eigenen, noch nicht veröffentlichten Änderungen
     const cut = d.Changelog.findIndex(c => c.Version) + 1, now = d.Changelog.slice(0, cut), earlier = d.Changelog.slice(cut)
     const active = running(d.Run) || flashing(d.Run) || settling(d.Run)
+    const fresh = d.Available && !active
     return [progress(d),
-      panel('update', t('versions'), pairs([[t('version.app'), d.Version], [t('version.firmware'), d.Firmware.Installed || t('na')], [t('version.checked'), d.Checking ? t('update.checking') : d.Checked ? date(d.Checked) : t('never')]]),
-        d.Error && h('p.err', message(d.Error)),
-        !d.Error && !d.Available && d.Latest && !d.Checking && h('p', h('strong.ok', t('update.none'))),
+      // Ganz oben: neue und installierte Version samt Knopf, darunter erst die Änderungen
+      panel('update', fresh ? t('update.new', { version: d.Available }) : !d.Error && !d.Available && d.Latest && !d.Checking ? t('update.none') : t('versions'),
+        pairs([fresh && [t('version.new'), h('strong.ok', d.Available)], [t('version.installed'), h('strong', d.Version)]], '.versions'),
+        d.Error && h('p.err', message(d.Error)), fresh && !d.Supported && note('info', h('p', message({ Code: 'update_unsupported' }))),
+        !active && h('div.btns', fresh && d.Supported && go, check), err,
+        pairs([[t('version.firmware'), d.Firmware.Installed || t('na')], [t('version.checked'), d.Checking ? t('update.checking') : d.Checked ? date(d.Checked) : t('never')]]),
         h('p.small.muted', t('update.auto'))),
-      d.Available && !active && panel('', t('update.new', { version: d.Available }), d.Latest.Changes.filter(c => c.Items.length).map(release),
-        d.Latest.URL && h('p', outside(d.Latest.URL, t('update.page'))), d.Supported ? h('div.btns', go) : note('info', h('p', message({ Code: 'update_unsupported' })))),
-      err, h('div.btns', !active && check),
+      fresh && panel('info', t('update.changes', { version: d.Available }), d.Latest.Changes.filter(c => c.Items.length).map(release), d.Latest.URL && h('p', outside(d.Latest.URL, t('update.page')))),
       panel('pages', t('changes'), now.map(release), earlier.length > 0 && details(t('changes.earlier'), earlier.map(release)), h('p', outside(d.Project + '/blob/main/CHANGELOG.md', t('about.changelog')))),
       panel('info', t('about'), h('p', t('about.text')), h('p', t('about.github')),
         h('ul.links', h('li', outside(d.Project, t('about.link'))), h('li', outside(d.Project + '/issues', t('about.issues')))))]
