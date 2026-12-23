@@ -261,7 +261,7 @@ func fast(c Config, old *counters) Snapshot {
 			x.RX, x.TX = num(r), num(t)
 			n.nic[name] = [2]float64{x.RX, x.TX}
 			if o, seen := old.nic[name]; seen && !old.at.IsZero() && x.RX >= o[0] && x.TX >= o[1] {
-				in, out := (x.RX-o[0])*8/dt/1e6, (x.TX-o[1])*8/dt/1e6
+				in, out := (x.RX-o[0])/dt/1e6, (x.TX-o[1])/dt/1e6
 				x.In, x.Out = fmt.Sprintf("%.1f", in), fmt.Sprintf("%.1f", out)
 				sumIn, sumOut, ok = sumIn+in, sumOut+out, true
 			}
@@ -270,7 +270,7 @@ func fast(c Config, old *counters) Snapshot {
 		s.f.NICs = append(s.f.NICs, x)
 	}
 	if all && len(s.f.NICs) > 0 {
-		s.f.In, s.f.Out = fmt.Sprintf("%.1f Mb/s", sumIn), fmt.Sprintf("%.1f Mb/s", sumOut)
+		s.f.In, s.f.Out = fmt.Sprintf("%.1f MB/s", sumIn), fmt.Sprintf("%.1f MB/s", sumOut)
 	}
 	present := map[string]NIC{}
 	for _, x := range s.f.NICs {

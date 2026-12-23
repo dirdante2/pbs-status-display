@@ -102,7 +102,7 @@ function diskTile(s) {
 function networkTile(s) {
   const f = s.Facts, cards = f.NICs ?? []
   const total = b => b < 0 ? t('na') : bytes(b)
-  const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(Mb\/s)?$/, 'Mb/s'))
+  const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(MB\/s)?$/, 'MB/s'))
   // Die Einheit steht nur beim zweiten Wert, wenn beide da sind
   const short = (v, next) => v != '--' && next != '--' ? num(Number(v)) : rate(v)
   const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), v)

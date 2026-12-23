@@ -53,7 +53,7 @@ def snapshot(ms):
         menu("DATENTRAEGER", "3 Disks, SMART OK 3", "max. Temperatur %dC" % max(disks),
              sub=[page("DISK", name, "SMART OK", "Temperatur %dC" % t)
                   for name, t in zip(("HDD 8TB SN0001", "HDD 8TB SN0002", "NVMe 500GB SN0003"), disks)]),
-        menu("NETZ GESAMT", ip, "IN  %d Mb/s" % rx, "OUT %d Mb/s" % tx, [
-            page("enp1s0", "2.5 Gbit/s  bond0            52C", "IN %d  OUT %d Mb/s" % (rx, tx), "IN 1.84 TiB  OUT 212.6 GiB"),
-            page("enp2s0", "1 Gbit/s  bond0              49C", "IN 0  OUT 0 Mb/s", "IN 312.0 MiB  OUT 4.0 MiB")])
+        menu("NETZ GESAMT", ip, "IN  %d MB/s" % rx, "OUT %d MB/s" % tx, [
+            page("enp1s0", "2.5 Gbit/s  bond0            52C", "IN %d  OUT %d MB/s" % (rx, tx), "IN 1.84 TiB  OUT 212.6 GiB"),
+            page("enp2s0", "1 Gbit/s  bond0              49C", "IN 0  OUT 0 MB/s", "IN 312.0 MiB  OUT 4.0 MiB")])
     ], busy

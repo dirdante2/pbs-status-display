@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 - neu: Netzwerk-Kachel zeigt den gesamten Verkehr, ausgeklappt kompakt jede Karte mit Link, Verkehr, Temperatur und IP
+- geändert: Netzwerkverkehr in MB/s statt Mbit/s, auch am Display
 - neu: Karten im Bond stehen zusammen mit einer IP-Adresse und dem Status Aktiv oder Passiv, auch am Display
 - neu: Messwerte wahlweise live oder als Durchschnitt über 10 Sekunden
 - neu: Seite Backups zeigt alle aktiven Jobs mit Laufzeit, je Job eine Unterseite

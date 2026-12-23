@@ -67,7 +67,7 @@ func demoSnapshot(t time.Duration) Snapshot {
 	}
 	f := Facts{
 		CPU: fmt.Sprintf("%.0f%%", 9+4*w), Cores: 4, Threads: 8, ClockMax: 3.3, Clock: 2.1 + 0.4*w, Temp: "41C", Power: "3.2W", RAM: "38%", RAMUsed: 11.9 * (1 << 30), RAMTotal: 31.3 * (1 << 30), ARCSize: 11.6 * (1 << 30), ARCMax: 15.6 * (1 << 30),
-		Iface: "bond0", IP: "192.0.2.10", In: "3.1 Mb/s", Out: "0.4 Mb/s", Up: "23d 04h 12m",
+		Iface: "bond0", IP: "192.0.2.10", In: "3.1 MB/s", Out: "0.4 MB/s", Up: "23d 04h 12m",
 		Root:   &Store{Name: "/", Pct: 18.4, Free: 48.2 * (1 << 30)},
 		Stores: []Store{{Name: "backup", Pct: 61.3, Free: 4.21 * (1 << 40)}, {Name: "offsite", Pct: 37.9, Free: 2.30 * (1 << 40)}},
 		Pools: []Pool{{Name: "tank", Health: "ONLINE", Cap: "58%", Errors: &PoolErrors{},

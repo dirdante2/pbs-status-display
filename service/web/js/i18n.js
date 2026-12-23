@@ -23,9 +23,9 @@ export function bytes(b) {
 }
 // Der Dienst meldet Messwerte kurz, z. B. "41C", "9%", "3.2W"; "--" oder leer = nicht verfügbar
 export function value(s) {
-  const m = /^(-?[\d.]+)\s*(C|%|W|[MG]b(?:it)?\/s)?$/.exec(s ?? '')
+  const m = /^(-?[\d.]+)\s*(C|%|W|MB\/s|[MG]bit\/s)?$/.exec(s ?? '')
   if (!m) return !s || s == '--' ? t('na') : s
-  return `${num(Number(m[1]))}${m[2] ? ' ' + (m[2] == 'C' ? '°C' : m[2].replace('b/s', 'bit/s')) : ''}`
+  return `${num(Number(m[1]))}${m[2] ? ' ' + (m[2] == 'C' ? '°C' : m[2]) : ''}`
 }
 export const time = d => new Date(d).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 // Reines Datum (YYYY-MM-DD) gilt als UTC, sonst wäre es westlich davon der Vortag

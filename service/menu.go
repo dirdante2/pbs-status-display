@@ -303,7 +303,7 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 			}
 		}
 		nics = append(nics, pg("netz/"+x.Name, title, fmt.Sprintf("%-*s%s", width-len(x.Temp), link, x.Temp), // Temperatur rechtsbündig
-			"IN "+x.In+"  OUT "+x.Out+" Mb/s", "IN "+traffic(x.RX)+"  OUT "+traffic(x.TX)))
+			"IN "+x.In+"  OUT "+x.Out+" MB/s", "IN "+traffic(x.RX)+"  OUT "+traffic(x.TX)))
 	}
 	m = append(m, Menu{pg("netz", t("NETZ GESAMT"), "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 

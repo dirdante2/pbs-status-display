@@ -140,15 +140,15 @@
    "Title": "NETZ GESAMT",
    "Lines": [
     "IPv4 192.0.2.10",
-    "IN  3.1 Mb/s",
-    "OUT 0.4 Mb/s"
+    "IN  3.1 MB/s",
+    "OUT 0.4 MB/s"
    ],
    "Sub": [
     {
      "Title": "NIC enp1s0 (bond0)",
      "Lines": [
       "PASSIV 2.5 Gbit/s            52C",
-      "IN 0.0  OUT 0.0 Mb/s",
+      "IN 0.0  OUT 0.0 MB/s",
       "IN 312.0 MiB  OUT 4.0 MiB"
      ]
     },
@@ -156,7 +156,7 @@
      "Title": "NIC enp2s0 (bond0)",
      "Lines": [
       "AKTIV 1 Gbit/s               49C",
-      "IN 3.1  OUT 0.4 Mb/s",
+      "IN 3.1  OUT 0.4 MB/s",
       "IN 1.84 TiB  OUT 212.6 GiB"
      ]
     }
@@ -378,7 +378,7 @@
      "Title": "NIC enp1s0 (bond0)",
      "Lines": [
       "AKTIV 2.5 Gbit/s             48C",
-      "IN 1.0  OUT 2.0 Mb/s",
+      "IN 1.0  OUT 2.0 MB/s",
       "IN 1.50 TiB  OUT 2.5 GiB"
      ]
     },
@@ -386,7 +386,7 @@
      "Title": "NIC enp2s0",
      "Lines": [
       "KEIN LINK                     --",
-      "IN --  OUT -- Mb/s",
+      "IN --  OUT -- MB/s",
       "IN --  OUT 0.0 MiB"
      ]
     },
@@ -394,7 +394,7 @@
      "Title": "NIC enp3s0",
      "Lines": [
       "AKTIV 100 Mbit/s halb         --",
-      "IN 0.0  OUT 0.0 Mb/s",
+      "IN 0.0  OUT 0.0 MB/s",
       "IN 0.0 MiB  OUT 0.0 MiB"
      ]
     }
