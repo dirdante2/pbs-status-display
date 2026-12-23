@@ -9,6 +9,8 @@
 - neu: Vorschau zeigt je Ereignis die fertige Nachricht, rechts neben den Angaben des Webhooks
 - neu: Webhooks können Nachrichten mit einem Secret unterschreiben
 - neu: Serverangaben (Name, öffentliche Adresse, Adresse der Webseite) für Webhook-Nachrichten
+- geändert: Gehäuse V10 ist nur noch 40 statt 100 mm tief, mit Haltern für beide TIP120
+- neu: Gehäuse-Drucksätze auch als 3MF mit einzeln anwählbaren Teilen
 
 ## 0.6.0 – 2026-12-23
 - neu: Netzwerk-Kachel zeigt den gesamten Verkehr, ausgeklappt kompakt jede Karte mit Link, Verkehr, Temperatur und IP

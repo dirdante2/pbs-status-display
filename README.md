@@ -16,13 +16,14 @@ behaves exactly like the hardware, so the whole thing is usable without building
 </picture>
 
 > **Status:** the service runs in production on one PBS, and the first device has been built (photo below, running demo data).
-> Print the front and snap test pieces before the full V6 enclosure kit.
+> Print the front and snap test pieces before the full V10 enclosure kit.
 
 ## Web app
 
 - **Overview:** is everything fine, what is running right now, and the live display with its button
 - **Pages:** sort and hide the display pages by drag and drop, with a preview
 - **Alarms:** all alarm types with their state and limits
+- **Webhooks:** send alarms, finished backups and more to other services, as text or JSON with placeholders
 - **Settings:** simple menus with short explanations, guided setup, password
 - **Updates:** checked every day and shown in the side bar with all changes, installed only when you click
 
@@ -79,6 +80,7 @@ RP2040 Zero · 2.08″ SH1122 OLED (SPI) · 12 mm push button with red ring LED 
 | [3.5″ PC bay · drawing](hardware/enclosure/pc-bay/drawing.svg) | [Panel cutout · drawing](hardware/enclosure/panel-cutout/drawing.svg) |
 |---|---|
 | ![PC bay with lid](docs/images/enclosure/pc-bay.png) | ![Flanged front installed in a panel](docs/images/enclosure/panel-cutout.png) |
+| [PC bay 3MF](hardware/enclosure/pc-bay/full-kit.3mf) · [STL](hardware/enclosure/pc-bay/full-kit.stl) | [Panel cutout 3MF](hardware/enclosure/panel-cutout/full-kit.3mf) · [STL](hardware/enclosure/panel-cutout/full-kit.stl) |
 
 ## Install
 
@@ -109,7 +111,7 @@ cd service && go run . -demo
 - [Software](docs/software.md) – operation, alarm flow, configuration, web page, updates, USB protocol, firmware, tests
 - [Wiring](docs/wiring.md) – pin assignment, buzzer and LED driver stages, checks before power-up
 - [Bill of materials](docs/bom.md)
-- [Enclosure](docs/hardware.md) – V6 bay and panel drawings, STL kits, test pieces and 3D views
+- [Enclosure](docs/hardware.md) – V10 bay and panel drawings, 3MF and STL kits, test pieces and 3D views
 
 ## Repository
 
