@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.5.1 – 2026-12-23
 - geändert: Update-Seite zeigt neue und installierte Version mit Update-Knopf ganz oben
 - neu: installierte Version unten links in der Seitenleiste
 

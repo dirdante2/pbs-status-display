@@ -82,7 +82,7 @@ type Status struct {
 
 // version ist die App-Version (Dienst); die Firmware zählt eigenständig in firmware/main.py.
 // Sie wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
-var version = "0.5.0"
+var version = "0.5.1"
 var mu sync.Mutex
 
 // cfg liefert die aktuelle Konfiguration (im Web änderbar).
