@@ -59,7 +59,8 @@ let nav, main, banner, timer, skip = false, current = ''
 
 function shell() {
   const item = (to, ico, text) => h('a', { href: '#/' + to, 'data-nav': to || 'home' }, icon(ico), h('span', text), h('span.count', { hidden: true }))
-  nav = h('nav.nav', { 'aria-label': t('nav') }, item('', 'home', t('nav.home')), item('pages', 'pages', t('nav.pages')), item('alarms', 'bell', t('nav.alarms')), item('settings', 'gear', t('nav.settings')))
+  nav = h('nav.nav', { 'aria-label': t('nav') }, item('', 'home', t('nav.home')), item('pages', 'pages', t('nav.pages')), item('alarms', 'bell', t('nav.alarms')), item('settings', 'gear', t('nav.settings')),
+    h('a.fresh', { href: '#/settings/update', hidden: true }, icon('info'), h('span', t('badge.update'), h('span.v'))))
   const brand = () => h('a.brand', { href: '#/' }, h('img', { src: 'icon.svg', alt: '' }), h('span', app.session.Host, h('small', app.session.Demo ? t('brand.demo') : t('brand'))))
   banner = h('div', { hidden: true })
   main = h('main', { tabindex: '-1' })
@@ -123,8 +124,11 @@ async function poll() {
       const s = app.status = await get('status', 6000)
       if (s.Language != lang && !app.dirty) { await loadLanguage(s.Language); shell() }
       badge('alarms', s.Alarms.length)
-      const work = Boolean(s.Update) + s.Firmware.Outdated
-      badge('settings', work, true)
+      badge('settings', Number(s.Firmware.Outdated), true)
+      const fresh = nav.querySelector('.fresh')
+      fresh.hidden = !s.Update
+      fresh.title = s.Update ? t('update.new', { version: s.Update }) : ''
+      fresh.querySelector('.v').textContent = s.Update ? ' ' + s.Update : ''
       app.view?.status?.(s)
     } catch (e) { if (!e.Code) throw e }
   }

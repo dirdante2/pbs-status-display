@@ -11,11 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"pbsdisplay"
 	"pbsdisplay/firmware"
 )
 
@@ -30,6 +32,8 @@ const (
 	installDir    = "/opt/pbsdisplay"
 	updateUnit    = "pbsdisplay-update"
 	checkInterval = 24 * time.Hour
+	retryInterval = 15 * time.Minute
+	projectURL    = "https://github.com/dirdante2/pbs-status-display"
 	updateLimit   = 10 * time.Minute // so lange darf eine Installation höchstens dauern
 )
 
@@ -38,13 +42,13 @@ var releaseAPI = func() string {
 	if u := os.Getenv("PBSDISPLAY_API"); u != "" {
 		return u
 	}
-	return "https://api.github.com/repos/dirdante2/pbs-status-display/releases/latest"
+	return "https://api.github.com/repos/dirdante2/pbs-status-display/releases?per_page=20"
 }()
 
 type release struct {
 	Version string
 	Date    string
-	Notes   []string
+	Changes []Changes
 	URL     string
 }
 
@@ -69,6 +73,9 @@ var updates = struct {
 	err      *Msg
 	demo     *UpdateRun
 }{}
+
+// changelog sind die Änderungen aller Versionen bis zur laufenden.
+var changelog = parseChangelog(pbsdisplay.Changelog)
 
 func updatePath() string { return filepath.Join(filepath.Dir(configPath), "update.json") }
 
@@ -103,10 +110,13 @@ func newer(a, b string) bool {
 	return false
 }
 
+// fetchRelease holt die veröffentlichten Versionen; Changes enthält alle, die neuer als die laufende sind.
 func fetchRelease() (*release, error) {
 	if demoMode {
 		time.Sleep(700 * time.Millisecond)
-		return &release{Version: "9.9.9", Date: time.Now().Format(time.RFC3339), URL: "https://github.com/dirdante2/pbs-status-display/releases", Notes: []string{"Demo: Das Update wird nur vorgeführt, installiert wird nichts."}}, nil
+		now := time.Now().Format(time.RFC3339)
+		return &release{Version: "9.9.9", Date: now, URL: projectURL + "/releases", Changes: []Changes{{"9.9.9", now, []Change{
+			{"new", "Demo: Das Update wird nur vorgeführt, installiert wird nichts."}, {"fixed", "Demo: So sieht ein behobener Fehler aus."}}}}}, nil
 	}
 	c := http.Client{Timeout: 15 * time.Second}
 	q, e := http.NewRequest("GET", releaseAPI, nil)
@@ -120,35 +130,60 @@ func fetchRelease() (*release, error) {
 		return nil, fail("update_offline")
 	}
 	defer r.Body.Close()
-	var d struct {
-		Tag       string `json:"tag_name"`
-		Body      string
-		Published string `json:"published_at"`
-		URL       string `json:"html_url"`
+	var list []struct {
+		Tag        string `json:"tag_name"`
+		Body       string
+		Published  string `json:"published_at"`
+		URL        string `json:"html_url"`
+		Draft      bool
+		Prerelease bool
 	}
-	if r.StatusCode != 200 || json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&d) != nil {
+	if r.StatusCode != 200 || json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&list) != nil {
 		return nil, fail("update_check_failed", r.Status)
 	}
-	if _, ok := versionParts(d.Tag); !ok {
-		return nil, fail("update_check_failed", d.Tag)
-	}
-	v := &release{Version: strings.TrimPrefix(d.Tag, "v"), Date: d.Published, Notes: []string{}}
-	if strings.HasPrefix(d.URL, "https://github.com/") {
-		v.URL = d.URL
-	}
-	for _, l := range strings.Split(d.Body, "\n") {
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "- ") {
-			v.Notes = append(v.Notes, l[2:])
+	v := &release{Changes: []Changes{}}
+	for _, d := range list {
+		tag := strings.TrimPrefix(d.Tag, "v")
+		if _, ok := versionParts(tag); !ok || d.Draft || d.Prerelease {
+			continue
+		}
+		if v.Version == "" || newer(tag, v.Version) {
+			v.Version, v.Date, v.URL = tag, d.Published, ""
+			if strings.HasPrefix(d.URL, "https://github.com/") {
+				v.URL = d.URL
+			}
+		}
+		if newer(tag, version) {
+			v.Changes = append(v.Changes, Changes{tag, d.Published, parseChanges(d.Body)})
 		}
 	}
+	if v.Version == "" {
+		return nil, fail("update_check_failed", "releases")
+	}
+	sort.SliceStable(v.Changes, func(i, j int) bool { return newer(v.Changes[i].Version, v.Changes[j].Version) })
 	return v, nil
+}
+
+// updateDue: Die nächste Prüfung steht an; nach einem Fehlschlag (etwa ohne Internet) schon früher.
+func updateDue(last time.Time, failed *Msg) bool {
+	if failed != nil {
+		return time.Since(last) >= retryInterval
+	}
+	return time.Since(last) >= checkInterval
+}
+
+// watchUpdates prüft von selbst auf neue Versionen, auch wenn niemand die Webseite öffnet. Installiert wird nie von selbst.
+func watchUpdates() {
+	for ; ; time.Sleep(time.Minute) {
+		checkUpdate(false)
+	}
 }
 
 // checkUpdate fragt im Hintergrund nach einer neuen Version, von selbst höchstens einmal am Tag.
 func checkUpdate(force bool) {
 	updates.Lock()
 	defer updates.Unlock()
-	if updates.checking || !force && time.Since(updates.at) < checkInterval {
+	if updates.checking || !force && !updateDue(updates.at, updates.err) {
 		return
 	}
 	updates.checking = true
@@ -175,7 +210,6 @@ func available() string {
 }
 
 func updateBadge() string {
-	checkUpdate(false)
 	updates.Lock()
 	defer updates.Unlock()
 	return available()
@@ -236,14 +270,13 @@ func canInstall() bool {
 }
 
 func getUpdate(w http.ResponseWriter, r *http.Request) {
-	checkUpdate(false)
 	run, can := readRun(), canInstall()
 	mu.Lock()
 	fw, j := firmwareState(), job
 	mu.Unlock()
 	updates.Lock()
 	v := map[string]interface{}{"Version": version, "Checking": updates.checking, "Checked": nil, "Latest": updates.latest,
-		"Available": available(), "Error": updates.err, "Run": run, "Supported": can, "Firmware": fw, "Job": j}
+		"Available": available(), "Error": updates.err, "Run": run, "Supported": can, "Firmware": fw, "Job": j, "Changelog": changelog, "Project": projectURL}
 	if !updates.at.IsZero() {
 		v["Checked"] = updates.at
 	}

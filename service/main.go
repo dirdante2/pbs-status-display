@@ -296,6 +296,7 @@ func main() {
 	}
 	state.Config = c
 	state.Version = version
+	go watchUpdates()
 	if *demo {
 		state.USB = msg("virtual")
 		go demoLoop()

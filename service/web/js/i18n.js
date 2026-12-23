@@ -28,4 +28,6 @@ export function value(s) {
   return `${num(Number(m[1]))}${m[2] ? ' ' + (m[2] == 'C' ? '°C' : m[2] == 'Mb/s' ? 'Mbit/s' : m[2]) : ''}`
 }
 export const time = d => new Date(d).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+// Reines Datum (YYYY-MM-DD) gilt als UTC, sonst wäre es westlich davon der Vortag
+export const day = d => new Date(d).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: d.length == 10 ? 'UTC' : undefined })
 export const date = d => new Date(d).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })

@@ -1,4 +1,4 @@
-import { t, has, date, message } from './i18n.js'
+import { t, has, date, day, message } from './i18n.js'
 import { get, post } from './api.js'
 import { h, icon, button, link, head, back, panel, pairs, note, details, refresh, busy, confirm } from './ui.js'
 
@@ -7,6 +7,12 @@ const flashing = r => r?.Step == 'ok' && ['waiting', 'running'].includes(r.Firmw
 
 // Lücke zwischen fertiger Installation und Beginn der Display-Aktualisierung
 const settling = r => r?.Step == 'ok' && !r.Firmware && Date.now() / 1000 - r.Time < 30
+
+// Texte der Änderungsliste sind deutsch, `…` darin ist Code
+const text = s => s.split('`').map((x, i) => i % 2 ? h('code', x) : x)
+const changes = c => h('ul.changes', c.Items.map(x => h('li', x.Kind && h('span.kind.' + x.Kind, t(`change.${x.Kind}`)), h('span', { lang: 'de' }, text(x.Text)))))
+const release = c => h('div.release', h('h3', c.Version ? t('version.n', { version: c.Version }) : t('changes.unreleased'), c.Date && h('span.muted', day(c.Date))), changes(c))
+const outside = (href, label) => h('a', { href, target: '_blank', rel: 'noopener' }, label)
 
 export default async function update(box, app) {
   const out = h('div.stack')
@@ -31,15 +37,20 @@ export default async function update(box, app) {
     }, '.main'), err = h('p.err', { role: 'alert' })
     const check = button('refresh', t('update.check'), () => busy(check, err, async () => { await post('update/check'); await load() }))
     check.disabled = d.Checking
+    // Aufgeklappt: die laufende Version samt eigenen, noch nicht veröffentlichten Änderungen
+    const cut = d.Changelog.findIndex(c => c.Version) + 1, now = d.Changelog.slice(0, cut), earlier = d.Changelog.slice(cut)
     const active = running(d.Run) || flashing(d.Run) || settling(d.Run)
     return [progress(d),
       panel('update', t('versions'), pairs([[t('version.app'), d.Version], [t('version.firmware'), d.Firmware.Installed || t('na')], [t('version.checked'), d.Checking ? t('update.checking') : d.Checked ? date(d.Checked) : t('never')]]),
         d.Error && h('p.err', message(d.Error)),
-        !d.Error && !d.Available && d.Latest && !d.Checking && h('p', h('strong.ok', t('update.none')))),
-      d.Available && !active && panel('', t('update.new', { version: d.Available }), h('p.muted', date(d.Latest.Date)), d.Latest.Notes.length > 0 && h('ul.notes', { lang: 'de' }, d.Latest.Notes.map(n => h('li', n))),
-        d.Latest.URL && h('p', h('a', { href: d.Latest.URL, target: '_blank', rel: 'noopener' }, t('update.page'))), d.Supported ? h('div.btns', go) : note('info', h('p', message({ Code: 'update_unsupported' })))),
+        !d.Error && !d.Available && d.Latest && !d.Checking && h('p', h('strong.ok', t('update.none'))),
+        h('p.small.muted', t('update.auto'))),
+      d.Available && !active && panel('', t('update.new', { version: d.Available }), d.Latest.Changes.filter(c => c.Items.length).map(release),
+        d.Latest.URL && h('p', outside(d.Latest.URL, t('update.page'))), d.Supported ? h('div.btns', go) : note('info', h('p', message({ Code: 'update_unsupported' })))),
       err, h('div.btns', !active && check),
-      panel('info', t('about'), h('p', t('about.text')), h('p', h('a', { href: 'https://github.com/dirdante2/pbs-status-display', target: '_blank', rel: 'noopener' }, t('about.link'))))]
+      panel('pages', t('changes'), now.map(release), earlier.length > 0 && details(t('changes.earlier'), earlier.map(release)), h('p', outside(d.Project + '/blob/main/CHANGELOG.md', t('about.changelog')))),
+      panel('info', t('about'), h('p', t('about.text')), h('p', t('about.github')),
+        h('ul.links', h('li', outside(d.Project, t('about.link'))), h('li', outside(d.Project + '/issues', t('about.issues')))))]
   }
   async function load() {
     const d = await get('update', 5000)

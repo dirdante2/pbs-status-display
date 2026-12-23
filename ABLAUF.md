@@ -65,17 +65,17 @@
 3. `arrange()` bei jedem Paket → OLED und Web binnen 2 s
 
 ## Update per Klick
-1. GitHub `releases/latest` (höchstens täglich oder per Knopf) → Vergleich
+1. Dienst fragt täglich GitHub `releases` (Fehlschlag: nach 15 min erneut) oder per Knopf → Vergleich → Info-Symbol in der Seitenleiste, Änderungen auf der Update-Seite
 2. POST /api/update/install → systemd-run `pbsdisplay-update` → eingebettetes `install.sh --from-app --version X.Y.Z`
 3. Laden → SHA256 → sichern → ersetzen → Neustart → 12 s stabil, sonst zurück; Stand in update.json
 4. Neue Version startet → Display verbunden und Firmware älter → einmal Firmware aufspielen
 
 ## Deploy
-1. `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket
+1. Änderung in `CHANGELOG.md` unter „Unveröffentlicht“ (neu/geändert/behoben, je eine Zeile), sonst bricht das Skript ab → `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket
 2. Paket per scp an `HOST` (aus `deploy/.env`) → `install.sh`
 3. `install.sh`: Config behalten, Neustart pbsdisplay → is-active
 
 ## Release
-1. X.Y.Z in `service/main.go`, Abschnitt in `CHANGELOG.md`, commit, push
+1. X.Y.Z in `service/main.go`, Punkte aus „Unveröffentlicht“ in Abschnitt `X.Y.Z – Datum` in `CHANGELOG.md`, commit, push
 2. `deploy/release.sh` → Tests, Build, Paket, ZIPs, SHA256SUMS → GitHub-Release `vX.Y.Z`
 3. `install.sh` ohne Binärdatei daneben → neuestes Release laden → SHA256 prüfen → installieren

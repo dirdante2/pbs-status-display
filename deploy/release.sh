@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 V=$(sed -n 's/^var version = "\(.*\)"$/\1/p' service/main.go)
 NOTES=$(awk -v h="## $V " 'index($0,h)==1{f=1;next} /^## /{f=0} f' CHANGELOG.md)
 test -n "$NOTES" || { echo "CHANGELOG.md: Abschnitt „## $V – Datum“ fehlt" >&2; exit 1; }
+awk '/^## /{f=($0=="## Unveröffentlicht")} f&&/^- /{exit 1}' CHANGELOG.md || { echo "CHANGELOG.md: Punkte unter „Unveröffentlicht“ zuerst in „## $V – Datum“ übernehmen" >&2; exit 1; }
 if test "${1:-}" != --dry-run; then
     test -z "$(git status --porcelain)" || { echo "Arbeitsbaum nicht sauber" >&2; exit 1; }
     git fetch -q origin main

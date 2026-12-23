@@ -137,7 +137,9 @@ Works without a restart; the next visitor chooses a new password.
 
 ### Update
 
-1. Opening the page checks GitHub at most once a day, the button checks immediately. Nothing about the server is sent.
+1. The service checks GitHub once a day, the button checks immediately. Nothing about the server is sent. A new version shows
+   up in the side bar with its changes on the update page; it is only installed on click. The page also lists the changes of
+   the running and earlier versions (`CHANGELOG.md`, embedded).
 2. *Update* starts the embedded `install.sh` as its own systemd unit `pbsdisplay-update`, so it survives the restart.
 3. The installer downloads exactly this version, verifies SHA-256, saves the old version, replaces it and restarts the service.
 4. Not stable for 12 s → back to the previous version. Progress is in `update.json`, the log in `journalctl -u pbsdisplay-update`.
@@ -219,7 +221,7 @@ sh deploy/package.sh 0.2.0-local     # tests, then dist/pbsdisplay-linux-amd64.t
 ```
 
 `deploy/deploy.sh` builds `X.Y.Z.A`, copies the package to the host via SSH and installs it. Target host in
-`deploy/.env` (`HOST=<ssh alias>`, not in Git). `deploy/release.sh` publishes the pushed state as a GitHub release.
+`deploy/.env` (`HOST=<ssh alias>`, not in Git). It stops if a change is missing in `CHANGELOG.md`. `deploy/release.sh` publishes the pushed state as a GitHub release.
 
 ## Versions
 

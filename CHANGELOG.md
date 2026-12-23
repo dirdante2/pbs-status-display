@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unveröffentlicht
+- neu: App prüft täglich selbst auf Updates, installiert wird nur per Klick
+- neu: Update erscheint als Info-Symbol in der Seitenleiste
+- neu: Update-Seite zeigt die Änderungen jeder Version und die Links zu GitHub
 - neu: Startseite zeigt laufende Vorgänge (Backup, Sync, Verify, Aufräumen, Scrub, Resilver, RAID-Rebuild)
 - neu: Vorschau jeder Seite beim Anordnen, mit neuer Seitenzahl
 - geändert: Haupt- und Unterseiten in der Seitenansicht klar getrennt
