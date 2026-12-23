@@ -105,12 +105,13 @@ function networkTile(s) {
   const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(Mb\/s)?$/, 'Mb/s'))
   const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), rate(v))
   const bad = x => alarmed(s, 'nic_link', x.Name)
-  return panel('network', t('group.network'), cards.length > 1 && h('p.small.muted', t('net.total')), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
-    cards.length > 0 && h('ul.rows.cards', cards.map(x => h('li', h('div', h('strong', x.Name), x.Master && h('span.muted', ' ' + x.Master)),
-      h('span.small' + (bad(x) ? '.bad' : '.muted'), x.Up ? `${x.Speed || t('net.up')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink')),
-      x.Up && h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out))))),
-    cards.length > 0 && details(t('more'), h('ul.rows', cards.map(x => h('li', h('div', h('strong', x.Name), h('p.small.muted', t('net.since', { a: total(x.RX), b: total(x.TX) }))),
-      x.Temp != '--' && h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp)))))))
+  return panel('network', t('group.network'), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
+    cards.length > 0 && h('ul.rows.cards', cards.map(x => h('li', h('strong', x.Name), h('span.muted', x.IPs?.join(', ') || t('net.noip')),
+      x.Up ? h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out)) : h('p.flow' + (bad(x) ? '.bad' : '.muted'), t('net.nolink'))))),
+    cards.length > 0 && details(t('more'), h('ul.rows', cards.map(x => h('li', h('strong', x.Name), pairs([
+      [t('net.speed'), x.Up ? `${x.Speed ? value(x.Speed.replace(' ', '')) : t('na')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink')],
+      x.Master && [t('net.master'), x.Master], [t('net.temp'), h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp))],
+      [t('net.rx'), total(x.RX)], [t('net.tx'), total(x.TX)]], '.small'))))))
 }
 
 export default function overview(box, app) {

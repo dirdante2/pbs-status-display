@@ -34,6 +34,7 @@ type Scan struct {
 type Disk struct{ ID, Health, Temp string } // Health: OK, diskFailed, missing, "--" oder Stromsparzustand
 type NIC struct {
 	Name, Speed, Master, In, Out, Temp string
+	IPs                                []string // IPv4, bei Bond oder Bridge deren Adresse
 	Up, Half                           bool
 	RX, TX                             float64 // Byte seit Systemstart, <0 = nicht lesbar
 }

@@ -68,6 +68,36 @@ func cpuInfo(root string) (cores, threads int, max, cur float64) {
 	return len(seen), threads, max, cur
 }
 
+// ipv4 liefert die IPv4-Adressen einer Schnittstelle.
+func ipv4(iface string) (r []string, e error) {
+	it, e := net.InterfaceByName(iface)
+	if e != nil {
+		return nil, e
+	}
+	addrs, e := it.Addrs()
+	for _, a := range addrs {
+		if v, _, e := net.ParseCIDR(a.String()); e == nil && v.To4() != nil {
+			r = append(r, v.String())
+		}
+	}
+	return r, e
+}
+
+// nicIPs: eigene Adressen der Karte, sonst die des Verbunds oder der Bridge darüber (bond0, vmbr0).
+func nicIPs(root, name string, addrs func(string) ([]string, error)) []string {
+	for i := 0; i < 5; i++ { // Karte → Bond → Bridge
+		if r, _ := addrs(name); len(r) > 0 {
+			return r
+		}
+		m, e := os.Readlink(filepath.Join(root, name, "master"))
+		if e != nil {
+			break
+		}
+		name = filepath.Base(m)
+	}
+	return nil
+}
+
 func fast(c Config, old *counters) Snapshot {
 	s := Snapshot{}
 	n := counters{at: time.Now()}
@@ -186,14 +216,9 @@ func fast(c Config, old *counters) Snapshot {
 		}
 	}
 	ip := "--"
-	if it, e := net.InterfaceByName(iface); e == nil {
-		addrs, _ := it.Addrs()
-		for _, addr := range addrs {
-			v, _, _ := net.ParseCIDR(addr.String())
-			if v.To4() != nil {
-				ip = v.String()
-				break
-			}
+	if own, e := ipv4(iface); e == nil {
+		if len(own) > 0 {
+			ip = own[0]
 		}
 	} else {
 		s.note("iface_missing")
@@ -226,6 +251,7 @@ func fast(c Config, old *counters) Snapshot {
 		if m, e := os.Readlink(p + "/master"); e == nil {
 			x.Master = filepath.Base(m)
 		}
+		x.IPs = nicIPs("/sys/class/net", name, ipv4)
 		if t, ok := temps[name]; ok {
 			x.Temp = fmt.Sprintf("%.0fC", t)
 		}
