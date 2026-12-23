@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- neu: Netzwerk-Kachel zeigt je Netzwerkkarte Empfangen und Senden, oben die Summe aller Karten
 - neu: Messwerte wahlweise live oder als Durchschnitt über 10 Sekunden
 - neu: Seite Backups zeigt alle aktiven Jobs mit Laufzeit, je Job eine Unterseite
 - neu: „Läuft gerade“ auf der Übersicht nennt die Laufzeit

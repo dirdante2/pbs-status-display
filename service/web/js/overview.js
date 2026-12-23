@@ -102,9 +102,15 @@ function diskTile(s) {
 function networkTile(s) {
   const f = s.Facts, cards = f.NICs ?? []
   const total = b => b < 0 ? t('na') : bytes(b)
-  return panel('network', t('group.network'), pairs([[t('net.in'), value(f.In?.replace(' ', ''))], [t('net.out'), value(f.Out?.replace(' ', ''))]]),
-    cards.length > 0 && details(t('net.cards'), h('ul.rows', cards.map(x => h('li', h('div', h('strong', x.Name), x.Master && h('span.muted', ' ' + x.Master),
-      h('p.small.muted', t('net.since', { a: total(x.RX), b: total(x.TX) }))), h('span' + (alarmed(s, 'nic_link', x.Name) || alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), x.Up ? `${x.Speed || t('net.up')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink'), x.Temp != '--' && ', ' + value(x.Temp)))))))
+  const rate = v => value(!v || v == '--' ? '' : v.replace(' ', '').replace(/(Mb\/s)?$/, 'Mb/s'))
+  const flow = (ico, label, v) => h('span', { title: label }, icon(ico), h('span.sr', label + ' '), rate(v))
+  const bad = x => alarmed(s, 'nic_link', x.Name)
+  return panel('network', t('group.network'), cards.length > 1 && h('p.small.muted', t('net.total')), pairs([[t('net.in'), rate(f.In)], [t('net.out'), rate(f.Out)]], '.versions'),
+    cards.length > 0 && h('ul.rows.cards', cards.map(x => h('li', h('div', h('strong', x.Name), x.Master && h('span.muted', ' ' + x.Master)),
+      h('span.small' + (bad(x) ? '.bad' : '.muted'), x.Up ? `${x.Speed || t('net.up')}${x.Half ? ' ' + t('net.half') : ''}` : t('net.nolink')),
+      x.Up && h('p.flow', flow('down', t('net.in'), x.In), flow('up', t('net.out'), x.Out))))),
+    cards.length > 0 && details(t('more'), h('ul.rows', cards.map(x => h('li', h('div', h('strong', x.Name), h('p.small.muted', t('net.since', { a: total(x.RX), b: total(x.TX) }))),
+      x.Temp != '--' && h('span' + (alarmed(s, 'nic_hot', x.Name) ? '.bad' : ''), value(x.Temp)))))))
 }
 
 export default function overview(box, app) {
