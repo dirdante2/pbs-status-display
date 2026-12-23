@@ -23,7 +23,7 @@ type counters struct {
 	at                  time.Time
 }
 
-// pickCounters wählt den Vergleichsstand: live den letzten, für den Durchschnitt den, der 10 Sekunden am nächsten kommt.
+// pickCounters wählt den Vergleichsstand: live den letzten, für den Durchschnitt den, der 20 Sekunden am nächsten kommt.
 func pickCounters(hist []counters, now time.Time, average bool) counters {
 	if len(hist) == 0 {
 		return counters{}

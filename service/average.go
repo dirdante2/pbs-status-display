@@ -2,10 +2,10 @@ package main
 
 import "time"
 
-// Durchschnitt über 10 Sekunden statt Live-Werten (Config.Average). CPU-Last, CPU-Leistung und Netzverkehr kommen aus
+// Durchschnitt über 20 Sekunden statt Live-Werten (Config.Average). CPU-Last, CPU-Leistung und Netzverkehr kommen aus
 // Zählern und werden dafür über ein längeres Stück gemessen (pickCounters). Hier geht es um die Momentanwerte.
 
-const averageSpan = 10 * time.Second
+const averageSpan = 20 * time.Second
 
 type sample struct {
 	at time.Time
@@ -14,7 +14,7 @@ type sample struct {
 
 type smoother map[string][]sample
 
-// add merkt sich v und liefert den Mittelwert der letzten 10 Sekunden.
+// add merkt sich v und liefert den Mittelwert der letzten 20 Sekunden.
 func (m smoother) add(key string, v float64, now time.Time) float64 {
 	keep, sum := []sample{}, v
 	for _, x := range m[key] {
