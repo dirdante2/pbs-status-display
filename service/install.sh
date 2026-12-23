@@ -156,7 +156,9 @@ main() {
     note ok
 
     listen=$(sed -n 's/.*"Listen": *"\([^"]*\)".*/\1/p' "$D/config.json")
-    host=$(hostname -I | cut -d' ' -f1)
+    # address of the default route; a host may have several
+    host=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)
+    test -n "$host" || host=$(hostname -I | cut -d' ' -f1)
     say "pbsdisplay $version is running"
     case "$listen" in
         127.0.0.1:*|localhost:*)
