@@ -64,7 +64,7 @@ function shell() {
   const brand = () => h('a.brand', { href: '#/' }, h('img', { src: 'icon.svg', alt: '' }), h('span', app.session.Host, h('small', app.session.Demo ? t('brand.demo') : t('brand'))))
   banner = h('div', { hidden: true })
   main = h('main', { tabindex: '-1' })
-  root.replaceChildren(h('div.shell', h('div.rail', brand(), nav, h('div.prefs', prefs())), h('div', h('div.topbar', brand(), h('div.prefs', prefs())), main)))
+  root.replaceChildren(h('div.shell', h('div.rail', brand(), nav, h('div.prefs', prefs()), h('a.version', { href: '#/settings/update', hidden: true })), h('div', h('div.topbar', brand(), h('div.prefs', prefs())), main)))
   current = null
   show()
 }
@@ -125,6 +125,9 @@ async function poll() {
       if (s.Language != lang && !app.dirty) { await loadLanguage(s.Language); shell() }
       badge('alarms', s.Alarms.length)
       badge('settings', Number(s.Firmware.Outdated), true)
+      const own = root.querySelector('.version')
+      own.hidden = !s.Version
+      own.textContent = t('version.n', { version: s.Version })
       const fresh = nav.querySelector('.fresh')
       fresh.hidden = !s.Update
       fresh.title = s.Update ? t('update.new', { version: s.Update }) : ''
