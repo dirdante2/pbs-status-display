@@ -25,6 +25,7 @@ const paths = {
   disks: 'M4 5h16v14H4zM12 8a4 4 0 100 8 4 4 0 000-8M12 12h.1', network: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4', display: 'M2 7h20v10H2zM5 10h8v4H5zM18 12h.1',
   power: 'M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3', lock: 'M5 11h14v9H5zM8 11V8a4 4 0 018 0v3', update: 'M12 4v11M7 10.5l5 5 5-5M4 20h16', eye: 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5',
   left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6', grip: 'M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1', refresh: 'M20 12a8 8 0 11-2.5-5.8M20 3v5h-5',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   off: 'M3 3l18 18M10.6 5.2C15.500 4.500 19.500 7.500 22 12c-.7 1.200-1.500 2.300-2.500 3.200M6 7.500C4.400 8.600 3 10.200 2 12c3 5.400 8.500 7.300 13.300 5.600', out: 'M10 4H4v16h6M14 8l4 4-4 4M8 12h10', copy: 'M8 8h12v12H8zM4 16V4h12', sound: 'M4 9h4l5-4v14l-5-4H4zM16.500 9a4 4 0 010 6', link: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 }
 export function icon(name) {
@@ -83,7 +84,7 @@ let helpId = 0
 // Feld mit Beschriftung und Erklärung hinter dem Info-Knopf
 export function field(label, input, help, extra) {
   const id = `f${++helpId}`
-  const target = input.matches('input,select') ? input : input.querySelector('input,select')
+  const target = input.matches('input,select,textarea') ? input : input.querySelector('input,select')
   target.id = id
   const text = help && h('p.help', { id: id + 'h', hidden: true }, help)
   const info = help && h('button.why', { type: 'button', 'aria-expanded': 'false', 'aria-controls': id + 'h', 'aria-label': t('explain', { name: label }), title: t('explain', { name: label }),

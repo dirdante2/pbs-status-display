@@ -98,6 +98,8 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `AlarmSeconds` | 60 | alarm display and buzzer duration |
 | `OfflineSeconds` | 20 | connection alarm after this time without data |
 | `TaskHours` | 24 | time window for failed tasks |
+| `ServerName` / `ServerAddress` / `DisplayURL` | empty | own details for webhook messages; empty = not sent |
+| `Webhooks` | `[]` | receivers, see [Webhooks](#webhooks); contains tokens |
 | `CPUAlarmC` / `DiskAlarmC` / `RAMTempC` / `NICTempC` | 90 / 55 / 70 / 80 | temperature thresholds in °C |
 | `FullPercent` / `PoolFullPercent` / `RootFullPercent` / `RAMPercent` | 90 / 90 / 90 / 95 | usage thresholds in % |
 
@@ -117,7 +119,7 @@ Go (`lang.go`).
 | `/#/` | state, alarms with acknowledgement, values, live display with button, LED and buzzer |
 | `/#/pages`, `/#/pages/edit` | all display pages / order and visibility |
 | `/#/alarms`, `/#/alarms/edit` | alarm types with state / thresholds |
-| `/#/settings/…` | appearance and language, monitoring, power metering, display device, access, update |
+| `/#/settings/…` | appearance and language, monitoring, power metering, display device, server details, webhooks, access, update |
 
 The old addresses `/einstellungen`, `/einrichten` and `/alarme` redirect.
 
@@ -135,6 +137,46 @@ devices. After failed attempts there is a short, growing delay. Forgotten:
 ```
 
 Works without a restart; the next visitor chooses a new password.
+
+### Webhooks
+
+Up to 10 receivers, each with its own events, message and data. Events: new alarm, alarm resolved, backup or verification
+completed, new app version, service started, and a status report on a schedule (weekdays or days of the month, local time; if
+the server is off then, one report follows after the next start). All messages are sent as HTTP POST.
+
+The message is one text field with placeholders such as `{{message}}`:
+
+| Message | Sent as | Ticked data |
+|---|---|---|
+| Free text | text; with a secret as `{"version":1,"id":…,"type":…,"data":{"text":…}}` | added as lines below |
+| Starts with `{` | JSON object, checked when saving | added as further keys, own keys win |
+
+`urgency` is `info`, `notice`, `warning` or `error`; `type` is `alarm`, `resolved`, `job`, `update`, `start`, `schedule` or `test`. An optional token
+is sent as `X-Webhook-Token` and `Authorization: Bearer`. The web page never shows it again.
+With a secret every message is signed: `X-Webhook-Signature` = HMAC-SHA256 (hex) over `v1\n<timestamp>\n<event id>\n<event>\n<test 0 or 1>\n<body>`,
+the parts are sent as `X-Webhook-Timestamp`, `-Event-Id`, `-Event`, `-Test` and `-Version: 1`. Repeats keep the event id.
+
+Placeholders, identical to the keys of added data (`<name>`: letters and digits, everything else becomes `_`):
+
+| Group | Keys |
+|---|---|
+| Message | `title` `message` `urgency` `type` `time` `alarm` `target`, `details` = all ticked data as lines, then they are not added again |
+| Server details | `server_name` `server_address` `display_url` |
+| System | `system_hostname` `system_version` `system_uptime` `system_cpu` (%) `system_temp` (°C) `system_power` (W) `system_ram` (%) `system_ram_used_gib` `system_ram_total_gib` |
+| Storage | `root_pct` `root_free_gib` `store_<name>_state` `store_<name>_pct` `store_<name>_free_gib` `pool_<name>_state` `pool_<name>_pct` |
+| Disks | `disk_<name>_state` `disk_<name>_temp` (°C) |
+| Backups | `backup_running` `backup_ok` `backup_failed` `backup_active` |
+| Network | `network_interface` `network_ip` `network_in` `network_out` (MB/s) `nic_<name>_link` `nic_<name>_speed` |
+| Power | `power_watt` `power_kwh` `power_volt` |
+
+- Values that are missing are left out: the field in JSON, the line in free text.
+- In JSON, placeholders belong inside strings and always stay strings. Added data keeps numbers as numbers.
+- *Resolved* is sent after 2 minutes without the cause. Values that cannot be read do not count as resolved. Failed backups
+  never send *resolved*.
+- Failed deliveries are repeated for 24 hours (10 s, 1 min, 5 min, then every 15 min), in order, at most 100 waiting. HTTP 400, 413,
+  415 and 422 discard the message.
+- `webhook.json` next to the config keeps what was already reported, so a restart sends nothing twice.
+- A server that is down or frozen cannot send anything. That case is covered by the display's own alarm.
 
 ### Update
 

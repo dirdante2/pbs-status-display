@@ -7,9 +7,10 @@ import { pages, arrange } from './pages.js'
 import { alarms, limits } from './alarms.js'
 import * as settings from './settings.js'
 import { device, install as wizard } from './device.js'
+import * as webhooks from './webhooks.js'
 import update from './update.js'
 
-// Seiten der Oberfläche: Adresse nach # → Aufbau. Ein Aufbau bekommt (Bereich, App) und darf {status, close} liefern.
+// Seiten der Oberfläche: Adresse nach # → Aufbau. Ein Aufbau bekommt (Bereich, App, Text nach ?) und darf {status, close} liefern.
 const routes = {
   '': [overview, 'home'],
   pages: [pages, 'pages'], 'pages/edit': [arrange, 'pages'],
@@ -20,6 +21,8 @@ const routes = {
   'settings/power': [settings.power, 'settings'], 'settings/power/edit': [settings.powerEdit, 'settings'],
   'settings/device': [device, 'settings'], 'settings/device/edit': [settings.deviceEdit, 'settings'], 'settings/device/install': [wizard, 'settings'],
   'settings/access': [settings.access, 'settings'], 'settings/access/password': [settings.password, 'settings'],
+  'settings/server': [settings.server, 'settings'], 'settings/server/edit': [settings.serverEdit, 'settings'],
+  'settings/webhooks': [webhooks.list, 'settings'], 'settings/webhooks/view': [webhooks.view, 'settings'], 'settings/webhooks/edit': [webhooks.edit, 'settings'],
   'settings/update': [update, 'settings'],
 }
 
@@ -87,17 +90,17 @@ async function show() {
     history.pushState(null, '', '#/' + path)
   }
   if (path != 'settings/device/install' && path != 'settings/watch/edit') app.welcome = false
-  const [build, area] = routes[path] ?? routes['']
+  const [name, id] = path.split('?'), [build, area] = routes[name] ?? routes['']
   current = path
   app.view?.close?.()
   app.view = null
-  main.className = area == 'settings' || path == 'alarms/edit' || path == 'pages/edit' ? 'narrow' : ''
+  main.className = area == 'settings' && !['settings/webhooks/edit', 'settings/webhooks/view'].includes(name) || path == 'alarms/edit' || path == 'pages/edit' ? 'narrow' : ''
   const box = h('div')
   main.replaceChildren(banner, box)
   nav.querySelectorAll('a').forEach(a => a.dataset.nav == area ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))
   scrollTo(0, 0)
   try {
-    const view = await build(box, app)
+    const view = await build(box, app, id)
     if (current != path || !box.isConnected) { view?.close?.(); return }
     app.view = view ?? null
     if (app.status) app.view?.status?.(app.status)

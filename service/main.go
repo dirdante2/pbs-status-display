@@ -28,15 +28,22 @@ type Config struct {
 	CPUAlarmC, DiskAlarmC, FullPercent, IdleSeconds, AlarmSeconds, OfflineSeconds, TaskHours int
 	RootFullPercent, PoolFullPercent, RAMPercent                                             int
 	RAMTempC, NICTempC                                                                       int
-	Language                                                                                 string   `json:",omitempty"` // de oder en, leer = de
-	Average                                                                                  bool     `json:",omitempty"` // Durchschnitt über 20 Sekunden statt Live-Werten
-	Order, Hidden                                                                            []string `json:",omitempty"` // Seiten-IDs: Reihenfolge und ausgeblendete
+	Language                                                                                 string    `json:",omitempty"` // de oder en, leer = de
+	Average                                                                                  bool      `json:",omitempty"` // Durchschnitt über 20 Sekunden statt Live-Werten
+	Order, Hidden                                                                            []string  `json:",omitempty"` // Seiten-IDs: Reihenfolge und ausgeblendete
+	ServerName, ServerAddress, DisplayURL                                                    string    `json:",omitempty"` // Serverangaben für Webhooks, leer = nicht mitsenden
+	Webhooks                                                                                 []Webhook `json:",omitempty"`
 }
 
 // clone kopiert auch die Listen: Eine geänderte Kopie darf die laufende Konfiguration nicht mitändern.
 func (c Config) clone() Config {
 	for _, l := range []*[]string{&c.Disks, &c.Pools, &c.Ignored, &c.NICs, &c.IgnoredNICs, &c.Order, &c.Hidden} {
 		*l = slices.Clone(*l)
+	}
+	c.Webhooks = slices.Clone(c.Webhooks)
+	for i := range c.Webhooks {
+		h := &c.Webhooks[i]
+		h.Events, h.Data, h.Schedule = slices.Clone(h.Events), slices.Clone(h.Data), h.Schedule.clone()
 	}
 	return c
 }
@@ -228,6 +235,7 @@ func trim(menu []Menu) []Menu {
 func combine(fast, slow Snapshot) Snapshot {
 	s := Snapshot{Updated: time.Now(), f: fast.f}
 	s.f.Stores, s.f.Root, s.f.Pools, s.f.Disks, s.f.Tasks, s.f.Active, s.f.SlowDone = slow.f.Stores, slow.f.Root, slow.f.Pools, slow.f.Disks, slow.f.Tasks, slow.f.Active, slow.f.SlowDone
+	s.f.Jobs = slow.f.Jobs
 	for _, v := range []Snapshot{fast, slow} {
 		s.Alarms = append(s.Alarms, v.Alarms...)
 		s.Notes = append(s.Notes, v.Notes...)
@@ -307,6 +315,7 @@ func main() {
 		go monitor()
 		go link()
 		go afterUpdate()
+		go watchWebhooks() // nicht in der Demo: Dort sendet nur „Test senden“
 	}
 	// Herunterfahren (systemd stop/reboot): Controller abmelden, damit er nicht Alarm schlägt
 	sig := make(chan os.Signal, 1)

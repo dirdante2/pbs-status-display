@@ -59,6 +59,7 @@ type Facts struct {
 	NICs                                          []NIC
 	Shelly                                        *ShellyValue
 	SlowDone                                      bool
+	Jobs                                          []FinishedJob `json:"-"` // erfolgreich beendete Backups und Prüfungen, nur für Webhooks
 }
 
 // Sensor ist eine Temperatur aus hwmon (RAM-Modul mit Nummer, Netzwerkkarte mit Namen).

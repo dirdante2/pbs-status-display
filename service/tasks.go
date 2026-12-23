@@ -104,6 +104,10 @@ func tasks(s *Snapshot, b []byte, cut int64) {
 			}
 			continue
 		}
+		if a, ok := taskActivity(kind, get("worker-id")); ok && get("status") == "OK" && get("upid") != "" {
+			start, _ := row["starttime"].(float64)
+			s.f.Jobs = append(s.f.Jobs, FinishedJob{get("upid"), a.Kind, a.Name, int64(start), int64(end)})
+		}
 		if int64(end) < cut {
 			continue
 		}

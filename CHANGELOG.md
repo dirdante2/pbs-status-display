@@ -1,5 +1,15 @@
 # Changelog
 
+## Unveröffentlicht
+- neu: bis zu 10 Webhooks senden Alarme, behobene Alarme, fertige Backups, neue Versionen und Dienststarts
+- neu: je Webhook eine eigene Nachricht mit Platzhaltern, als Freitext oder geprüftes JSON, dazu wählbare Daten
+- neu: Webhooks senden auf Wunsch nach Zeitplan einen Statusbericht, wöchentlich oder monatlich an wählbaren Tagen
+- neu: Webhook-Seite zeigt den letzten Versand und den letzten Fehler, auch von „Test senden“
+- neu: Webhooks lassen sich kopieren, die Kopie ist zuerst ausgeschaltet
+- neu: Vorschau zeigt je Ereignis die fertige Nachricht, rechts neben den Angaben des Webhooks
+- neu: Webhooks können Nachrichten mit einem Secret unterschreiben
+- neu: Serverangaben (Name, öffentliche Adresse, Adresse der Webseite) für Webhook-Nachrichten
+
 ## 0.6.0 – 2026-12-23
 - neu: Netzwerk-Kachel zeigt den gesamten Verkehr, ausgeklappt kompakt jede Karte mit Link, Verkehr, Temperatur und IP
 - geändert: Netzwerkverkehr in MB/s statt Mbit/s, auch am Display

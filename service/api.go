@@ -42,6 +42,13 @@ func handler() http.Handler {
 	m.HandleFunc("GET /api/config", getConfig)
 	m.HandleFunc("POST /api/config", postConfig)
 	m.HandleFunc("GET /api/shelly", getShelly)
+	m.HandleFunc("GET /api/webhooks", getWebhooks)
+	m.HandleFunc("POST /api/webhooks", postWebhook)
+	m.HandleFunc("POST /api/webhooks/copy", postWebhookCopy)
+	m.HandleFunc("POST /api/webhooks/delete", postWebhookDelete)
+	m.HandleFunc("POST /api/webhooks/test", postWebhookTest)
+	m.HandleFunc("POST /api/webhooks/preview", postWebhookPreview)
+	m.HandleFunc("GET /api/webhooks/fields", getWebhookFields)
 	m.HandleFunc("GET /api/device", getDevice)
 	m.HandleFunc("POST /api/device", postDevice)
 	m.HandleFunc("GET /api/update", getUpdate)
@@ -368,7 +375,9 @@ func getAlarms(w http.ResponseWriter, r *http.Request) {
 }
 
 func getConfig(w http.ResponseWriter, r *http.Request) {
-	send(w, map[string]interface{}{"Config": cfg(), "Choices": choices()})
+	c := cfg()
+	c.Webhooks = nil // enthalten Tokens, siehe getWebhooks
+	send(w, map[string]interface{}{"Config": c, "Choices": choices()})
 }
 
 func postConfig(w http.ResponseWriter, r *http.Request) {

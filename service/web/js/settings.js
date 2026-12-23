@@ -12,23 +12,26 @@ export function menu(box) {
   const dev = h('span.chip.warn', { hidden: true }, t('badge.update')), upd = h('span.chip.warn', { hidden: true }, t('badge.update'))
   box.append(head(t('nav.settings')), h('ul.menu.panel', entry('display', 'sun'), entry('watch', 'eye'),
     h('li', h('a', { href: '#/alarms' }, icon('bell'), h('div', h('h2', t('set.alarms')), h('p', t('set.alarms.text'))), icon('right'))),
-    entry('power', 'power'), entry('device', 'display', dev), entry('access', 'lock'), entry('update', 'update', upd)))
+    entry('server', 'server'), entry('webhooks', 'link'), entry('power', 'power'), entry('device', 'display', dev), entry('access', 'lock'), entry('update', 'update', upd)))
   return { status(s) { dev.hidden = !s.Firmware.Outdated; upd.hidden = !s.Update } }
 }
 
-// Formular, das nur die eigenen Felder speichert
-function editor(app, target, collect, ...kids) {
+// Formular: action bekommt es zum Speichern und kann eine andere Zielseite liefern
+export function form(app, action, target, ...kids) {
   const err = h('p.err', { role: 'alert' }), save = h('button.btn.main', { type: 'submit' }, icon('check'), app.welcome ? t('welcome.finish') : t('save'))
   return h('form', { oninput: () => { app.dirty = true }, onsubmit: e => {
     e.preventDefault()
     busy(save, err, async () => {
-      await post('config', await collect(e.target))
+      const to = await action(e.target) ?? target
       app.dirty = false
       toast(t('saved'))
-      app.go(app.welcome ? '' : target)
+      app.go(app.welcome ? '' : to)
     })
   } }, kids, err, h('div.savebar', save, link('', app.welcome ? t('welcome.skip') : t('cancel'), app.welcome ? '#/' : '#/' + target)))
 }
+
+// Formular, das nur die eigenen Felder der Konfiguration speichert
+const editor = (app, target, collect, ...kids) => form(app, async f => { await post('config', await collect(f)) }, target, ...kids)
 
 export async function display(box) {
   const { Config: c } = await get('config')
@@ -71,6 +74,22 @@ export async function watchEdit(box, app) {
     checks('Pools', t('pools'), t('pools.help'), v => v, true),
     checks('NICs', t('cards'), t('cards.help'), v => v),
     h('section.panel', field(t('iface'), choose('Interface', [['', t('automatic')], ...ifs.map(v => [v, v])], c.Interface), t('iface.help')))))
+}
+
+export const webUrl = v => { v = v.trim(); return v && !/^[a-z]+:\/\//i.test(v) ? 'http://' + v : v }
+export async function server(box) {
+  const { Config: c } = await get('config')
+  box.append(up(), head(t('set.server'), t('set.server.text'), link('edit', t('edit'), '#/settings/server/edit', '.main')),
+    panel('server', '', pairs([['server.name', c.ServerName], ['server.address', c.ServerAddress], ['server.display', c.DisplayURL]].map(([k, v]) => [t(k), v || h('span.muted', t('server.empty'))])), h('p.muted.small', t('server.note'))))
+}
+export async function serverEdit(box, app) {
+  const { Config: c } = await get('config')
+  const input = (name, more) => h('input', { type: 'text', name, value: c[name] ?? '', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, ...more })
+  box.append(back('#/settings/server', t('set.server')), head(t('set.server'), t('server.note')), editor(app, 'settings/server',
+    f => ({ ServerName: f.elements.ServerName.value.trim(), ServerAddress: f.elements.ServerAddress.value.trim(), DisplayURL: webUrl(f.elements.DisplayURL.value) }),
+    field(t('server.name'), input('ServerName', { maxlength: '100' }), t('server.name.help')),
+    field(t('server.address'), input('ServerAddress', { maxlength: '253', placeholder: 'pbs.example.org' }), t('server.address.help')),
+    field(t('server.display'), input('DisplayURL', { inputmode: 'url', placeholder: 'https://display.example.org' }), t('server.display.help'))))
 }
 
 const shellyUrl = v => { v = v.trim().replace(/\/+$/, ''); return v && !/^https?:\/\//i.test(v) ? 'http://' + v : v }

@@ -59,6 +59,15 @@
 3. Jeder Aufruf unter /api/ → Cookie prüfen, bei POST zusätzlich Origin → sonst 401/403
 4. `pbsdisplay -reset-password` → auth.json weg → nächster Besucher legt neu fest
 
+## Webhooks
+1. Alle 2 s: Messung mit dem Stand je Webhook (`webhook.json`) vergleichen → neue Ereignisse
+2. „Behoben“ erst nach 2 min ohne Ursache; nicht lesbare Werte zählen nicht als behoben
+   Zeitplan: letzter Termin noch nicht gemeldet → Statusbericht; verpasste Termine nach dem Start einmal nachholen
+3. Platzhalter der Nachricht füllen (Text oder JSON), angehakte Daten anhängen → Warteschlange (höchstens 100) → Stand speichern
+4. POST an den Empfänger, je Webhook einzeln und der Reihe nach
+5. Fehler → erneut nach 10 s, 1 min, 5 min, dann alle 15 min; nach 24 h oder bei HTTP 400/413/415/422 verwerfen
+6. Webseite: GET/POST /api/webhooks, `/copy` (Kopie, ausgeschaltet), `/delete`, `/test` (sendet sofort), `/preview` (fertige Nachricht je Ereignis, sendet nicht), `/fields` (Platzhalter)
+
 ## Seiten ordnen
 1. GET /api/pages → alle Seiten samt ausgeblendeten
 2. Ziehen/Schalter im Browser → POST /api/pages {Order, Hidden} → mit Gemerktem mischen → config.json

@@ -57,6 +57,9 @@ func checkConfig(c, old Config) error {
 			return fail("bad_pool", p)
 		}
 	}
+	if e := checkServer(c); e != nil {
+		return e
+	}
 	if !valid(c) {
 		return fail("bad_range")
 	}
@@ -310,6 +313,7 @@ type ConfigPatch struct {
 	ShellyChannel, CPUAlarmC, DiskAlarmC, FullPercent, IdleSeconds, AlarmSeconds                *int
 	OfflineSeconds, TaskHours, RootFullPercent, PoolFullPercent, RAMPercent, RAMTempC, NICTempC *int
 	Average                                                                                     *bool
+	ServerName, ServerAddress, DisplayURL                                                       *string
 	Disks, Pools, NICs                                                                          *pick
 }
 
