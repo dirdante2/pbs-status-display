@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 - neu: Knopf und Anzeige auf der Webseite auch mit echtem Controller (Firmware 1.1.0)
-- neu: CPU mit Kernen und Takt
+- neu: CPU mit Kernen, Threads und Takt
 - geändert: Netz-Hauptseite zeigt die Summe aller Netzwerkkarten
 - neu: je Netzwerkkarte IN/OUT gesamt seit Systemstart, Temperatur rechts oben
 - geändert: RAM mit Gesamtgröße, ZFS-ARC unter 1 GiB in MiB und mit Obergrenze

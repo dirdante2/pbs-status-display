@@ -104,7 +104,7 @@ func buildMenu(f Facts, alarms []string) []Menu {
 			strom = pg("STROM", "Shelly nicht erreichbar", "CPU-Paket "+dash(f.Power))
 		}
 	}
-	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+count(f.Cores)+"C/"+ghz(f.ClockMax)+"GHz  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
+	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+count(f.Cores)+"C/"+count(f.Threads)+"T "+ghz(f.ClockMax)+"GHz  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
 		pg("CPU", "Last "+dash(f.CPU)+"  "+count(f.Cores)+" Kerne/"+count(f.Threads)+" Threads",
 			"Takt "+ghz(f.Clock)+" von "+ghz(f.ClockMax)+" GHz", "Temperatur "+dash(f.Temp)+"  Paket "+dash(f.Power)),
 		strom,

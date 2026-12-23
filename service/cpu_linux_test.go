@@ -28,10 +28,13 @@ func TestCPUInfo(t *testing.T) {
 	}
 	f := Facts{CPU: "1%", Temp: "27C", Power: "1.8W", Cores: 2, Threads: 4, ClockMax: 4, Clock: 2.5}
 	m := buildMenu(f, nil)[1]
-	if m.Lines[0] != "CPU 1%  2C/4.0GHz  27C" || m.Sub[0].Lines[0] != "Last 1%  2 Kerne/4 Threads" || m.Sub[0].Lines[1] != "Takt 2.5 von 4.0 GHz" || m.Sub[0].Lines[2] != "Temperatur 27C  Paket 1.8W" {
+	if m.Lines[0] != "CPU 1%  2C/4T 4.0GHz  27C" || m.Sub[0].Lines[0] != "Last 1%  2 Kerne/4 Threads" || m.Sub[0].Lines[1] != "Takt 2.5 von 4.0 GHz" || m.Sub[0].Lines[2] != "Temperatur 27C  Paket 1.8W" {
 		t.Fatal(m)
 	}
-	if l := buildMenu(Facts{}, nil)[1].Lines[0]; l != "CPU --  --C/--GHz  --" {
+	if l := buildMenu(Facts{CPU: "100%", Temp: "100C", Cores: 64, Threads: 128, ClockMax: 4}, nil)[1].Lines[0]; len(l) > 32 {
+		t.Fatal(l)
+	}
+	if l := buildMenu(Facts{}, nil)[1].Lines[0]; l != "CPU --  --C/--T --GHz  --" {
 		t.Fatal(l)
 	}
 }
