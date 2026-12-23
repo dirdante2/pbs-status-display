@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Activity ist ein gerade laufender Vorgang: PBS-Aufgabe, ZFS-Scan oder Arbeit am Software-RAID.
@@ -13,12 +14,56 @@ type Activity struct {
 	Kind, Name string  // Kind siehe activityText; "other": Name ist die Aufgabenart von PBS
 	Pct        float64 // <0 = unbekannt
 	Rest       int64   // Restzeit in Sekunden, <0 = unbekannt
+	Start      int64   // Beginn (Unixzeit), nur bei PBS-Aufgaben, sonst 0
 }
 
 // Arten in Reihenfolge der Wichtigkeit, der Text ist der fürs Display.
 var activityText = []struct{ Kind, Text string }{
 	{"rebuild", "Rebuild"}, {"resilver", "Resilver"}, {"backup", "Backup"}, {"restore", "Restore"}, {"sync", "Sync"}, {"verify", "Verify"},
 	{"gc", "Aufraeumen"}, {"prune", "Prune"}, {"tape", "Band"}, {"scrub", "Scrub"}, {"raidcheck", "RAID-Check"}, {"other", ""},
+}
+
+func (a Activity) label(lang string) string {
+	text := ""
+	if i := activityRank(a.Kind); i >= 0 {
+		text = tr(lang, activityText[i].Text)
+	}
+	return strings.TrimSpace(text + " " + a.Name)
+}
+
+// runtime ist die bisherige Laufzeit, kurz fürs Display.
+func (a Activity) runtime(now time.Time) string {
+	s := max(0, now.Unix()-a.Start)
+	switch {
+	case s < 3600:
+		return fmt.Sprintf("%dm%02ds", s/60, s%60)
+	case s < 86400:
+		return fmt.Sprintf("%dh%02dm", s/3600, s/60%60)
+	}
+	return fmt.Sprintf("%dd%02dh", s/86400, s/3600%24)
+}
+
+// jobs sind die laufenden PBS-Aufgaben; ZFS-Scans und RAID-Arbeiten gehören nicht dazu.
+func jobs(list []Activity) (r []Activity) {
+	for _, a := range list {
+		if a.Start > 0 {
+			r = append(r, a)
+		}
+	}
+	return r
+}
+
+// jobLine nennt den ersten Job mit Laufzeit und die Zahl der übrigen; gekürzt wird nur der Name.
+func jobLine(list []Activity, now time.Time, lang string) string {
+	if len(list) == 0 {
+		return ""
+	}
+	end := " " + list[0].runtime(now)
+	if len(list) > 1 {
+		end += fmt.Sprintf(" +%d", len(list)-1)
+	}
+	name := ascii(list[0].label(lang))
+	return name[:min(len(name), 32-len(end))] + end
 }
 
 func activityRank(kind string) int {
@@ -67,7 +112,7 @@ func poolActivity(pools []Pool) (r []Activity) {
 		if p.Scan.Name == "RESILVER" {
 			kind = "resilver"
 		}
-		r = append(r, Activity{kind, p.Name, p.Scan.Pct, p.Scan.Rest})
+		r = append(r, Activity{Kind: kind, Name: p.Name, Pct: p.Scan.Pct, Rest: p.Scan.Rest})
 	}
 	return r
 }

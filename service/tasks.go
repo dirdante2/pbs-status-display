@@ -89,6 +89,8 @@ func tasks(s *Snapshot, b []byte, cut int64) {
 		end, _ := row["endtime"].(float64)
 		if end == 0 {
 			if a, ok := taskActivity(kind, get("worker-id")); ok {
+				start, _ := row["starttime"].(float64)
+				a.Start = int64(start)
 				s.f.Active = append(s.f.Active, a)
 			}
 		}

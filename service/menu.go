@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Messwerte für Display und Webseite. Fehlende Werte bleiben "--" bzw. 0 oder -1, je Feld beschrieben.
@@ -246,10 +247,15 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 		} else {
 			x := f.Tasks
 			var sub []Page
+			active, now := jobs(f.Active), time.Now()
+			for i, a := range active {
+				sub = append(sub, pg(fmt.Sprintf("backups/job/%d", i+1), tf("JOB %d/%d", i+1, len(active)), a.label(lang),
+					t("Laeuft seit ")+a.runtime(now), t("Beginn ")+time.Unix(a.Start, 0).Format("02.01 15:04:05")))
+			}
 			for i, v := range x.Failed {
 				sub = append(sub, pg(fmt.Sprintf("backups/%d", i+1), tf("FEHLER %d/%d", i+1, len(x.Failed)), v))
 			}
-			backup = Menu{pg("backups", t("BACKUPS"), tf("Aktiv %d  OK %d", x.Running, x.Done), tf("Fehler %d (Backup+Verify)", x.Fail)), sub}
+			backup = Menu{pg("backups", t("BACKUPS"), tf("Jobs aktiv %d  Backups OK %d", len(active), x.Done), tf("Fehler %d (Backup+Verify)", x.Fail), jobLine(active, now, lang)), sub}
 		}
 	}
 	m = append(m, backup)

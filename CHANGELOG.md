@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+- neu: Seite Backups zeigt alle aktiven Jobs mit Laufzeit, je Job eine Unterseite
+- neu: „Läuft gerade“ auf der Übersicht nennt die Laufzeit
+
 ## 0.5.1 – 2026-12-23
 - geändert: Update-Seite zeigt neue und installierte Version mit Update-Knopf ganz oben
 - neu: installierte Version unten links in der Seitenleiste

@@ -45,7 +45,7 @@ Order and visibility of all pages except the first can be changed in the web app
 | Alarms (start page) | big `OK`, what is running right now (backup, sync, verify, cleanup, scrub, resilver, RAID rebuild) or the active alarms | one per alarm |
 | Overview | CPU load/cores/clock/temperature, RAM, ZFS ARC, power | CPU, power (Shelly plug), memory, host |
 | Storage | datastores, root filesystem, ZFS pools, scrub/resilver progress | one per datastore and pool, with read/write rate |
-| Backups | running / OK / failed backup and verify tasks | one per failed task |
+| Backups | active jobs with runtime (backup, sync, verify, prune …), OK and failed backup and verify tasks | one per active job and failed task |
 | Disks | SMART status and hottest disk | one per disk |
 | Network | IPv4, total traffic of all NICs | one per physical NIC: link, speed, bond, temperature, traffic, total in/out since boot |
 

@@ -96,7 +96,7 @@
   {
    "Title": "BACKUPS",
    "Lines": [
-    "Aktiv 1  OK 14",
+    "Jobs aktiv 0  Backups OK 14",
     "Fehler 0 (Backup+Verify)",
     ""
    ],
@@ -301,7 +301,7 @@
   {
    "Title": "BACKUPS",
    "Lines": [
-    "Aktiv 0  OK 3",
+    "Jobs aktiv 0  Backups OK 3",
     "Fehler 2 (Backup+Verify)",
     ""
    ],

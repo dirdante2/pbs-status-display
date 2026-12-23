@@ -17,6 +17,7 @@ export function page(id) {
     return t(`page.${kind}`, { name: name.join(':') })
   }
   if (main == 'datentraeger') return diskName(rest)
+  if (main == 'backups' && rest.startsWith('job/')) return t('page.job', { name: rest.slice(4) })
   if (main == 'backups') return t('page.task', { name: rest })
   if (main == 'netz') return t('page.card', { name: rest })
   return id

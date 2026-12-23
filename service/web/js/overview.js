@@ -11,11 +11,17 @@ const wait = () => h('p.muted', t('checking'))
 // Fehlgeschlagene Prüfungen: Ohne sie wäre „Alles in Ordnung“ zu viel versprochen
 const blind = s => (s.Notes ?? []).filter(n => n.Code.endsWith('_unreadable') || n.Code == 'tasks_format' || n.Code == 'smart_unknown')
 
-function activityRow(a) {
-  const rest = a.Rest >= 0 && t('pool.rest', { h: Math.floor(a.Rest / 3600), m: Math.floor(a.Rest / 60) % 60 })
-  return h('li', h('strong', t(`activity.${a.Kind}`, { name: a.Name }).trim()), a.Pct >= 0 && h('span', `${num(a.Pct)} %`, rest && `, ${rest}`))
+// Laufzeit einer PBS-Aufgabe nach der Uhr des Servers
+function runtime(a, s) {
+  const m = Math.max(0, Math.floor((Date.parse(s.Updated) / 1000 - a.Start) / 60))
+  return m < 1 ? t('runtime.new') : m < 60 ? t('runtime.min', { m }) : t('runtime.hours', { h: Math.floor(m / 60), m: m % 60 })
 }
-const activityCard = s => s.Facts.Active?.length > 0 && h('section.panel.activity', h('h2', icon('refresh'), t('activity')), h('ul.rows', s.Facts.Active.map(activityRow)))
+const jobs = f => (f.Active ?? []).filter(a => a.Start > 0)
+function activityRow(a, s) {
+  const rest = a.Rest >= 0 && t('pool.rest', { h: Math.floor(a.Rest / 3600), m: Math.floor(a.Rest / 60) % 60 })
+  return h('li', h('strong', t(`activity.${a.Kind}`, { name: a.Name }).trim()), a.Pct >= 0 && h('span', `${num(a.Pct)} %`, rest && `, ${rest}`), a.Start > 0 && h('span.muted', runtime(a, s)))
+}
+const activityCard = s => s.Facts.Active?.length > 0 && h('section.panel.activity', h('h2', icon('refresh'), t('activity')), h('ul.rows', s.Facts.Active.map(a => activityRow(a, s))))
 
 function stateCard(s) {
   const active = s.Alarms.filter(a => a.Active), open = s.Alarms.filter(a => a.Pending)
@@ -80,7 +86,7 @@ function backupTile(s) {
   if (!f.SlowDone) return panel('backups', t('group.backups'), wait())
   if (!x) return panel('backups', t('group.backups'), h('p.muted', message({ Code: 'tasks_unreadable' })))
   return panel('backups', t('group.backups'), h('p.lead' + (x.Fail ? '.bad' : ''), x.Fail ? t('backups.failed', { n: x.Fail }) : x.Done ? t('backups.good', { n: x.Done }) : t('backups.none')),
-    h('p.muted', t('backups.span', { h: s.TaskHours })), x.Fail > 0 && x.Done > 0 && h('p', t('backups.good', { n: x.Done })), x.Running > 0 && h('p', t('backups.running', { n: x.Running })),
+    h('p.muted', t('backups.span', { h: s.TaskHours })), x.Fail > 0 && x.Done > 0 && h('p', t('backups.good', { n: x.Done })), jobs(f).length > 0 && h('p', t('backups.jobs', { n: jobs(f).length })),
     x.Fail > 0 && details(t('backups.list'), h('ul.rows', x.Failed.map(v => h('li', names.task(v))))))
 }
 function diskTile(s) {
@@ -166,10 +172,10 @@ export default function overview(box, app) {
       if (now != said) { if (said) announce(now); said = now }
       refresh(dev, [s.USB, s.Firmware], () => displayNote(s))
       const f = s.Facts
-      refresh(work, f.Active, () => activityCard(s))
+      refresh(work, [f.Active, jobs(f).map(a => runtime(a, s))], () => activityCard(s))
       refresh(tiles.server, [f, s.Alarms], () => serverTile(s))
       refresh(tiles.storage, [f.SlowDone, s.Notes, f.Stores, f.Root, f.Pools, f.PoolIO, s.Alarms], () => storageTile(s))
-      refresh(tiles.backups, [f.SlowDone, f.Tasks, s.TaskHours], () => backupTile(s))
+      refresh(tiles.backups, [f.SlowDone, f.Tasks, jobs(f).length, s.TaskHours], () => backupTile(s))
       refresh(tiles.disks, [f.SlowDone, f.Disks, s.Alarms], () => diskTile(s))
       refresh(tiles.network, [f.In, f.Out, f.NICs, s.Alarms], () => networkTile(s))
       const list = (s.Notes ?? []).filter(n => n.Code != 'checking' && !blind(s).includes(n))

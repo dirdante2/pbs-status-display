@@ -13,6 +13,8 @@ var demoMode bool
 
 const demoAlarmAfter = time.Minute
 
+var demoStart = time.Now().Unix()
+
 var demoDisks = []string{
 	"/dev/disk/by-id/ata-DEMO_HDD_8TB_SN0001",
 	"/dev/disk/by-id/ata-DEMO_HDD_8TB_SN0002",
@@ -77,7 +79,7 @@ func demoSnapshot(t time.Duration) Snapshot {
 		Tasks:    &TaskSum{Running: 1, Done: 14},
 		SlowDone: true,
 	}
-	f.Active = append([]Activity{{"backup", "vm/101", -1, -1}}, poolActivity(f.Pools)...)
+	f.Active = append([]Activity{{"backup", "vm/101", -1, -1, demoStart - 754}, {"verify", "offsite", -1, -1, demoStart - 4980}}, poolActivity(f.Pools)...)
 	s := Snapshot{f: f}
 	if t >= demoAlarmAfter {
 		a := Alarm{"backup", "vm/101 " + time.Now().Add(-t+demoAlarmAfter).Format("02.01 15:04:05")}
