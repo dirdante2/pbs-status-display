@@ -31,11 +31,11 @@ def snapshot(ms):
     ip = "IPv4 192.0.2.10"
     return [
         menu("ALARME", "OK"),
-        menu("UEBERSICHT", "CPU %d%%  %dC" % (cpu, temp),
+        menu("UEBERSICHT", "CPU %d%%  4C/3.3GHz  %dC" % (cpu, temp),
              "RAM %d%% von 31G  35C  ARC 11.6G" % ram,
              "Server %dW  CPU %dW" % (watts, power), [
-                 page("CPU", "Last %d%%" % cpu, "Temperatur %dC" % temp,
-                      "Paket-Leistung %dW" % power),
+                 page("CPU", "Last %d%%  4 Kerne/8 Threads" % cpu, "Takt 2.1 von 3.3 GHz",
+                      "Temperatur %dC  Paket %dW" % (temp, power)),
                  page("STROM", "Server %d W (Shelly)" % watts,
                       "Energie 81.2 kWh  231 V", "CPU-Paket %dW" % power),
                  page("ARBEITSSPEICHER", "RAM %d%%: %.1f GiB von 31.3 GiB" % (ram, ram * 0.313),

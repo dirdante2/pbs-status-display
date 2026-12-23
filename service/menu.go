@@ -25,6 +25,8 @@ type TaskSum struct {
 }
 type Facts struct {
 	CPU, Temp, Power, RAM, Iface, IP, In, Out, Up string
+	Cores, Threads                                int     // physische Kerne, 0 = unbekannt
+	ClockMax, Clock                               float64 // GHz: Höchsttakt und aktueller Mittelwert, 0 = unbekannt
 	RAMUsed, RAMTotal, ARCSize, ARCMax            float64 // Byte, 0 = unbekannt
 	Stores                                        []Store
 	Root                                          *Store
@@ -102,8 +104,9 @@ func buildMenu(f Facts, alarms []string) []Menu {
 			strom = pg("STROM", "Shelly nicht erreichbar", "CPU-Paket "+dash(f.Power))
 		}
 	}
-	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
-		pg("CPU", "Last "+dash(f.CPU), "Temperatur "+dash(f.Temp), "Paket-Leistung "+dash(f.Power)),
+	m = append(m, Menu{pg("UEBERSICHT", "CPU "+dash(f.CPU)+"  "+count(f.Cores)+"C/"+ghz(f.ClockMax)+"GHz  "+dash(f.Temp), ramLine(f, ramT), server), []Page{
+		pg("CPU", "Last "+dash(f.CPU)+"  "+count(f.Cores)+" Kerne/"+count(f.Threads)+" Threads",
+			"Takt "+ghz(f.Clock)+" von "+ghz(f.ClockMax)+" GHz", "Temperatur "+dash(f.Temp)+"  Paket "+dash(f.Power)),
 		strom,
 		pg("ARBEITSSPEICHER", "RAM "+dash(f.RAM)+": "+size(f.RAMUsed)+" von "+size(f.RAMTotal), "ZFS-ARC "+size(f.ARCSize)+", max "+size(f.ARCMax), "Temperatur "+ramT),
 		pg("HOST", "IPv4 "+dash(f.IP), "Laufzeit "+dash(f.Up)),
@@ -221,6 +224,20 @@ func buildMenu(f Facts, alarms []string) []Menu {
 	m = append(m, Menu{pg("NETZ GESAMT", "IPv4 "+dash(f.IP), "IN  "+dash(f.In), "OUT "+dash(f.Out)), nics})
 
 	return m
+}
+
+func count(n int) string {
+	if n <= 0 {
+		return "--"
+	}
+	return fmt.Sprint(n)
+}
+
+func ghz(v float64) string {
+	if v <= 0 {
+		return "--"
+	}
+	return fmt.Sprintf("%.1f", v)
 }
 
 // traffic: Byte seit Systemstart; <0 = nicht lesbar

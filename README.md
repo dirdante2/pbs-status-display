@@ -23,7 +23,7 @@ the whole thing is usable (and testable) without building anything.
 | Page | Content | Sub pages (hold 1 s) |
 |---|---|---|
 | Alarms (start page) | big `OK`, or number of active alarms | one per alarm |
-| Overview | CPU load/temperature, RAM, ZFS ARC, power | CPU, power (Shelly plug), memory, host |
+| Overview | CPU load/cores/clock/temperature, RAM, ZFS ARC, power | CPU, power (Shelly plug), memory, host |
 | Storage | datastores, root filesystem, ZFS pools, scrub/resilver progress | one per datastore and pool, with read/write rate |
 | Backups | running / OK / failed backup and verify tasks | one per failed task |
 | Disks | SMART status and hottest disk | one per disk |

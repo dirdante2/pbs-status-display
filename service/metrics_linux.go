@@ -22,6 +22,29 @@ type counters struct {
 	at                  time.Time
 }
 
+// cpuInfo liest physische Kerne, Threads, Höchsttakt und mittleren aktuellen Takt (GHz) aus sysfs.
+func cpuInfo(root string) (cores, threads int, max, cur float64) {
+	seen := map[string]bool{}
+	clocks := 0
+	for _, p := range glob(root + "/cpu[0-9]*") {
+		if l := read(p + "/topology/core_cpus_list"); l != "" {
+			seen[l] = true
+			threads++
+		}
+		if v := num(read(p+"/cpufreq/cpuinfo_max_freq")) / 1e6; v > max {
+			max = v
+		}
+		if v := num(read(p+"/cpufreq/scaling_cur_freq")) / 1e6; v > 0 {
+			cur += v
+			clocks++
+		}
+	}
+	if clocks > 0 {
+		cur /= float64(clocks)
+	}
+	return len(seen), threads, max, cur
+}
+
 func fast(c Config, old *counters) Snapshot {
 	s := Snapshot{}
 	n := counters{at: time.Now()}
@@ -39,6 +62,7 @@ func fast(c Config, old *counters) Snapshot {
 			cpu = fmt.Sprintf("%.0f%%", 100*(1-(n.idle-old.idle)/(n.total-old.total)))
 		}
 	}
+	s.f.Cores, s.f.Threads, s.f.ClockMax, s.f.Clock = cpuInfo("/sys/devices/system/cpu")
 	var hot float64
 	for _, p := range glob("/sys/class/hwmon/hwmon*") {
 		if read(p+"/name") == "coretemp" {
