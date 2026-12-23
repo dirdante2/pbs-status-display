@@ -11,6 +11,12 @@ const wait = () => h('p.muted', t('checking'))
 // Fehlgeschlagene Prüfungen: Ohne sie wäre „Alles in Ordnung“ zu viel versprochen
 const blind = s => (s.Notes ?? []).filter(n => n.Code.endsWith('_unreadable') || n.Code == 'tasks_format' || n.Code == 'smart_unknown')
 
+function activityRow(a) {
+  const rest = a.Rest >= 0 && t('pool.rest', { h: Math.floor(a.Rest / 3600), m: Math.floor(a.Rest / 60) % 60 })
+  return h('li', h('strong', t(`activity.${a.Kind}`, { name: a.Name }).trim()), a.Pct >= 0 && h('span', `${num(a.Pct)} %`, rest && `, ${rest}`))
+}
+const activityCard = s => s.Facts.Active?.length > 0 && h('section.panel.activity', h('h2', icon('refresh'), t('activity')), h('ul.rows', s.Facts.Active.map(activityRow)))
+
 function stateCard(s) {
   const active = s.Alarms.filter(a => a.Active), open = s.Alarms.filter(a => a.Pending)
   const kind = !s.Facts.SlowDone && !s.Alarms.length ? 'wait' : active.length ? 'bad' : open.length || blind(s).length ? 'warn' : 'good'
@@ -97,12 +103,12 @@ function networkTile(s) {
 
 export default function overview(box, app) {
   const part = cls => h('div' + (cls ? '.' + cls : ''))
-  const state = part('live'), dev = part(), tiles = { server: part('t-server'), storage: part('t-storage'), backups: part('t-backups'), disks: part('t-disks'), network: part('t-network') }
+  const state = part('live'), dev = part(), work = part('live'), tiles = { server: part('t-server'), storage: part('t-storage'), backups: part('t-backups'), disks: part('t-disks'), network: part('t-network') }
   const oled = canvas(t('display.live')), key = h('button.push', { type: 'button' }, t('display.key')), hint = h('p.muted.small'), light = h('p.small')
   const soundBtn = h('button.btn', { type: 'button', onclick: () => { sound = !sound; soundBtn.lastChild.textContent = sound ? t('sound.off') : t('sound.on'); if (sound) audio ??= new AudioContext(); tone(false) } }, icon('sound'), h('span', t('sound.on')))
   const notes = part(), stamp = h('p.small.muted')
   dev.style.margin = '0 0 1rem'
-  box.append(state, dev, h('div.tiles.live', tiles.server, tiles.storage, tiles.backups, tiles.disks, tiles.network,
+  box.append(state, dev, work, h('div.tiles.live', tiles.server, tiles.storage, tiles.backups, tiles.disks, tiles.network,
     h('section.wide', h('h2.sr', t('display.live')), h('div.plate', oled, key), h('div.under', hint, light, soundBtn)),
     h('div.wide', notes, h('div.under', stamp, button('refresh', t('recheck'), e => busy(e.currentTarget, null, async () => { await post('recheck'); toast(t('recheck.done')) }))))))
 
@@ -160,6 +166,7 @@ export default function overview(box, app) {
       if (now != said) { if (said) announce(now); said = now }
       refresh(dev, [s.USB, s.Firmware], () => displayNote(s))
       const f = s.Facts
+      refresh(work, f.Active, () => activityCard(s))
       refresh(tiles.server, [f, s.Alarms], () => serverTile(s))
       refresh(tiles.storage, [f.SlowDone, s.Notes, f.Stores, f.Root, f.Pools, f.PoolIO, s.Alarms], () => storageTile(s))
       refresh(tiles.backups, [f.SlowDone, f.Tasks, s.TaskHours], () => backupTile(s))

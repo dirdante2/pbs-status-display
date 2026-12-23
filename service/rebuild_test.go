@@ -30,7 +30,12 @@ func badFacts() Facts {
 		Shelly: &ShellyValue{}}
 }
 
-func demoFacts() Facts { return demoSnapshot(0).f }
+// ohne laufende Vorgänge, die gab es beim Festhalten der Seiten noch nicht
+func demoFacts() Facts {
+	f := demoSnapshot(0).f
+	f.Active = nil
+	return f
+}
 
 // testdata/menu_de.json ist die Ausgabe vor dem Umbau: Die deutschen Seiten müssen gleich bleiben.
 func TestMenuGolden(t *testing.T) {

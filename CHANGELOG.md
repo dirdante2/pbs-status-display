@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- neu: Startseite zeigt laufende Vorgänge (Backup, Sync, Verify, Aufräumen, Scrub, Resilver, RAID-Rebuild)
 - neu: Vorschau jeder Seite beim Anordnen, mit neuer Seitenzahl
 - geändert: Haupt- und Unterseiten in der Seitenansicht klar getrennt
 - geändert: „Jetzt prüfen“ auf der Übersicht ist erklärt

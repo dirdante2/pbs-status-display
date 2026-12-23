@@ -86,11 +86,16 @@ func tasks(s *Snapshot, b []byte, cut int64) {
 			return fmt.Sprint(v)
 		}
 		kind := get("worker-type")
+		end, _ := row["endtime"].(float64)
+		if end == 0 {
+			if a, ok := taskActivity(kind, get("worker-id")); ok {
+				s.f.Active = append(s.f.Active, a)
+			}
+		}
 		backup := kind == "backup"
 		if !backup && !strings.HasPrefix(kind, "verif") {
 			continue
 		}
-		end, _ := row["endtime"].(float64)
 		if end == 0 {
 			if backup {
 				running++

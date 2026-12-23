@@ -50,6 +50,7 @@ type Facts struct {
 	Pools                                         []Pool
 	Disks                                         []Disk
 	Tasks                                         *TaskSum
+	Active                                        []Activity // gerade laufende Vorgänge, wichtigste zuerst
 	PoolIO                                        map[string][2]float64
 	RAMTemp, NICTemp                              []Sensor
 	NICs                                          []NIC
@@ -142,13 +143,16 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 	tf := func(de string, a ...interface{}) string { return trf(lang, de, a...) }
 	var m []Menu
 	// Alarme immer zuerst: Startseite des Displays
-	al := Menu{Page: pg("alarme", t("ALARME"), "OK")}
+	al := Menu{Page: pg("alarme", t("ALARME"), "OK")} // allein: großes Wort
+	if len(f.Active) > 0 {
+		al.Lines = pg("", "", append([]string{t("OK, gerade aktiv:")}, activityLines(f.Active, 2, lang)...)...).Lines
+	}
 	if len(alarms) > 0 {
 		var sub []Page
 		for i, a := range alarms {
 			sub = append(sub, pg(fmt.Sprintf("alarme/%d", i+1), tf("ALARM %d/%d", i+1, len(alarms)), a.text(lang)))
 		}
-		al = Menu{pg("alarme", t("ALARME"), tf("%d aktiv", len(alarms)), alarms[0].text(lang)), sub}
+		al = Menu{pg("alarme", t("ALARME"), append([]string{tf("%d aktiv", len(alarms)), alarms[0].text(lang)}, activityLines(f.Active, 1, lang)...)...), sub}
 	}
 	m = append(m, al)
 	ramT := "--"

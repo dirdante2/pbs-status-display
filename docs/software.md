@@ -55,6 +55,7 @@ About once a minute:
 
 - `proxmox-backup-manager datastore list` and `task list` (last 1000 tasks, window `TaskHours`)
 - `zpool list`, `zpool status -jp --json-int` (ZFS ≥ 2.3, scrub/resilver progress and error counters)
+- `/proc/mdstat` (rebuild, resync or check of a software RAID)
 - `smartctl -n standby` per configured disk (sleeping disks are not woken)
 
 Continuously: `zpool iostat -Hpy 4 1` for read/write rate per pool.
@@ -64,6 +65,8 @@ Notes:
 - RAM is an estimate: used memory minus the part of the ZFS ARC above `c_min`.
 - RAPL measures only the CPU package, not the whole server; use a Shelly plug for that.
 - Every finished backup or verify task with a status other than OK counts as failed, warnings included.
+- Running activities on the start page come from the task list, ZFS and `/proc/mdstat`, so they lag up to a minute. Open
+  consoles do not count.
 - Datastore usage comes from `statfs` on the datastore path. If the pool is missing, this measures the
   filesystem below instead. Missing pools are only detected through the `Pools` list.
 - Missing values and hanging commands are shown as such but are not a reliable failure detection.

@@ -274,3 +274,6 @@ dialog .btns{margin-top:1.25rem;justify-content:flex-end}
 @media (max-width:640px){.limits .field{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:420px){.topbar .brand img{display:none}}
 html:has(.savebar){scroll-padding-bottom:calc(var(--nav,0px) + 6rem)}
+.activity{margin-bottom:1rem}
+.activity .rows{margin-top:-.4rem}
+.activity .rows>li{padding:.45rem 0}

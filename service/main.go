@@ -226,7 +226,7 @@ func trim(menu []Menu) []Menu {
 }
 func combine(fast, slow Snapshot) Snapshot {
 	s := Snapshot{Updated: time.Now(), f: fast.f}
-	s.f.Stores, s.f.Root, s.f.Pools, s.f.Disks, s.f.Tasks, s.f.SlowDone = slow.f.Stores, slow.f.Root, slow.f.Pools, slow.f.Disks, slow.f.Tasks, slow.f.SlowDone
+	s.f.Stores, s.f.Root, s.f.Pools, s.f.Disks, s.f.Tasks, s.f.Active, s.f.SlowDone = slow.f.Stores, slow.f.Root, slow.f.Pools, slow.f.Disks, slow.f.Tasks, slow.f.Active, slow.f.SlowDone
 	for _, v := range []Snapshot{fast, slow} {
 		s.Alarms = append(s.Alarms, v.Alarms...)
 		s.Notes = append(s.Notes, v.Notes...)

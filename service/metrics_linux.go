@@ -343,6 +343,11 @@ func slow(c Config) Snapshot {
 	} else if len(seen) > 0 {
 		s.note("scan_unreadable")
 	}
+	s.f.Active = append(s.f.Active, poolActivity(s.f.Pools)...)
+	if b, e := os.ReadFile("/proc/mdstat"); e == nil { // fehlt ohne Software-RAID
+		s.f.Active = append(s.f.Active, raidActivity(string(b))...)
+	}
+	sortActivity(s.f.Active)
 	for _, name := range c.Pools {
 		if !seen[name] {
 			s.alarm("pool_missing", name)

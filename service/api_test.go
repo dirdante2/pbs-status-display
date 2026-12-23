@@ -278,6 +278,9 @@ func TestTranslations(t *testing.T) {
 		}
 	}
 	need["step.wait_port"] = true
+	for _, a := range activityText {
+		need["activity."+a.Kind] = true
+	}
 	for c := range alarmText {
 		need["alarm."+c] = c != moreCode
 	}

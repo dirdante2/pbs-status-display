@@ -26,7 +26,7 @@ Order and visibility of all pages except the first can be changed on the web pag
 
 | Page | Content | Sub pages (hold 1 s) |
 |---|---|---|
-| Alarms (start page) | big `OK`, or number of active alarms | one per alarm |
+| Alarms (start page) | big `OK`, or `OK` plus what is running right now (backup, sync, verify, cleanup, scrub, resilver, RAID rebuild), or number of active alarms | one per alarm |
 | Overview | CPU load/cores/clock/temperature, RAM, ZFS ARC, power | CPU, power (Shelly plug), memory, host |
 | Storage | datastores, root filesystem, ZFS pools, scrub/resilver progress | one per datastore and pool, with read/write rate |
 | Backups | running / OK / failed backup and verify tasks | one per failed task |
