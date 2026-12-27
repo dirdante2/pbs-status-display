@@ -13,7 +13,7 @@ export function menu(box) {
   box.append(head(t('nav.settings')), h('ul.menu.panel', entry('display', 'sun'), entry('watch', 'eye'),
     h('li', h('a', { href: '#/alarms' }, icon('bell'), h('div', h('h2', t('set.alarms')), h('p', t('set.alarms.text'))), icon('right'))),
     entry('server', 'server'), entry('webhooks', 'link'), entry('power', 'power'), entry('device', 'display', dev), entry('access', 'lock'), entry('update', 'update', upd)))
-  return { status(s) { dev.hidden = !s.Firmware.Outdated; upd.hidden = !s.Update } }
+  return { status(s) { dev.hidden = !s.Firmware.Outdated; upd.hidden = !s.Update && !s.Firmware.Outdated } }
 }
 
 // Formular: action bekommt es zum Speichern und kann eine andere Zielseite liefern

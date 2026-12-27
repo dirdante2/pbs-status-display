@@ -120,7 +120,7 @@ func TestRender(t *testing.T) {
 	if e := json.Unmarshal([]byte(get(h)), &m); e != nil {
 		t.Fatal(e, get(h))
 	}
-	if m["content"] != "Der Backup-Speicher backup ist fast voll" || m["server_name"] != "eigen" || m["store_backup_pct"] != 61.3 || !strings.Contains(get(h), `"n":1.50`) || len(m["l"].([]any)) != 1 {
+	if m["content"] != "Datastore backup ist fast voll" || m["server_name"] != "eigen" || m["store_backup_pct"] != 61.3 || !strings.Contains(get(h), `"n":1.50`) || len(m["l"].([]any)) != 1 {
 		t.Fatal(m)
 	}
 	for _, k := range []string{"ip", "server_address", "system_cpu", "display_url"} {
@@ -134,7 +134,7 @@ func TestRender(t *testing.T) {
 		t.Fatal(get(h))
 	}
 	h.Text = "Hallo {{server_name}}\nIP {{server_address}}\nGrund: {{message}}"
-	if b := get(h); !strings.HasPrefix(b, "Hallo "+c.ServerName+"\nGrund: Der Backup-Speicher backup ist fast voll\nServername: ") || !strings.Contains(b, "Store backup belegt: 61.3 %") {
+	if b := get(h); !strings.HasPrefix(b, "Hallo "+c.ServerName+"\nGrund: Datastore backup ist fast voll\nServername: ") || !strings.Contains(b, "Datastore backup belegt: 61.3 %") {
 		t.Fatal(b)
 	}
 	h.Text = "{{details}}\nEnde"
@@ -142,7 +142,7 @@ func TestRender(t *testing.T) {
 		t.Fatal(b)
 	}
 	h.Data, h.Text = nil, "{{title}} auf {{server_name}}\nWeb: {{display_url}}\nEnde"
-	if b := get(h); b != "Backup-Speicher voll auf "+c.ServerName+"\nEnde" {
+	if b := get(h); b != "Datastore voll auf "+c.ServerName+"\nEnde" {
 		t.Fatal(b)
 	}
 	for text, ok := range map[string]bool{`{"a":"{{title}}"}`: true, `{"a":`: false, `{"a":1} x`: false, `{"a":{{title}}}`: false, "[PBS] {{title}}": true, "{{gibtsnicht}}": false, "{{text}}": false, "{{store_weg_pct}}": true, "{{ title }}": true, "{{a b}}": false, " ": false} {
@@ -369,7 +369,7 @@ func TestNote(t *testing.T) {
 		ID, Type string
 		Data     struct{ Text string }
 	}
-	if e != nil || ct != typeJSON || json.Unmarshal([]byte(body), &env) != nil || env.Version != 1 || env.ID != ev.ID || env.Type != "alarm" || env.Data.Text != "Server Alpha\nGrund: Der Backup-Speicher backup ist fast voll" {
+	if e != nil || ct != typeJSON || json.Unmarshal([]byte(body), &env) != nil || env.Version != 1 || env.ID != ev.ID || env.Type != "alarm" || env.Data.Text != "Server Alpha\nGrund: Datastore backup ist fast voll" {
 		t.Fatal(body, e)
 	}
 	bad := false
@@ -386,7 +386,7 @@ func TestNote(t *testing.T) {
 		t.Fatal("Signatur", e)
 	}
 	h.Secret = ""
-	if b, ct, _ := render(h, Config{}, hookSnap(), ev); ct != typeText || b != "Grund: Der Backup-Speicher backup ist fast voll" {
+	if b, ct, _ := render(h, Config{}, hookSnap(), ev); ct != typeText || b != "Grund: Datastore backup ist fast voll" {
 		t.Fatal(b, ct)
 	}
 	old := Webhook{URL: "https://a/x", Secret: "s", Token: "t"}

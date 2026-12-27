@@ -35,6 +35,7 @@ const (
 	retryInterval = 15 * time.Minute
 	projectURL    = "https://github.com/dirdante2/pbs-status-display"
 	updateLimit   = 10 * time.Minute // so lange darf eine Installation höchstens dauern
+	autoRetry     = 12 * time.Hour   // so lange wartet die Automatik nach einer fehlgeschlagenen Installation
 )
 
 // releaseAPI lässt sich zum Testen umbiegen, install.sh kennt dafür PBSDISPLAY_URL.
@@ -53,12 +54,13 @@ type release struct {
 }
 
 // UpdateRun ist update.json. Step: download, install, check, ok, failed, rolled_back.
-// Firmware (nur von der App): waiting, running, ok, failed, skipped.
+// Firmware (nur von der App): waiting, running, ok, failed, skipped. Auto: von selbst gestartet, nicht per Klick.
 type UpdateRun struct {
 	Version, From, Step string
 	Error               string `json:",omitempty"`
 	Time                int64
 	Firmware            string `json:",omitempty"`
+	Auto                bool   `json:",omitempty"`
 }
 
 func (u UpdateRun) final() bool {
@@ -172,10 +174,12 @@ func updateDue(last time.Time, failed *Msg) bool {
 	return time.Since(last) >= checkInterval
 }
 
-// watchUpdates prüft von selbst auf neue Versionen, auch wenn niemand die Webseite öffnet. Installiert wird nie von selbst.
+// watchUpdates prüft von selbst auf neue Versionen, auch wenn niemand die Webseite öffnet. Installiert wird
+// nur mit Config.AutoUpdate von selbst; der Aufruf je Minute holt nach, was gerade nicht ging.
 func watchUpdates() {
 	for ; ; time.Sleep(time.Minute) {
 		checkUpdate(false)
+		autoInstall()
 	}
 }
 
@@ -190,14 +194,17 @@ func checkUpdate(force bool) {
 	go func() {
 		v, e := fetchRelease()
 		updates.Lock()
-		defer updates.Unlock()
 		updates.checking, updates.at, updates.err = false, time.Now(), nil
 		if e != nil {
 			m := asMsg(e)
 			updates.err = &m
-			return
+		} else {
+			updates.latest = v
 		}
-		updates.latest = v
+		updates.Unlock()
+		if e == nil {
+			autoInstall()
+		}
 	}()
 }
 
@@ -270,13 +277,14 @@ func canInstall() bool {
 }
 
 func getUpdate(w http.ResponseWriter, r *http.Request) {
-	run, can := readRun(), canInstall()
+	run, can, list, c := readRun(), canInstall(), displays(), cfg()
 	mu.Lock()
 	fw, j := firmwareState(), job
 	mu.Unlock()
 	updates.Lock()
 	v := map[string]interface{}{"Version": version, "Checking": updates.checking, "Checked": nil, "Latest": updates.latest,
-		"Available": available(), "Error": updates.err, "Run": run, "Supported": can, "Firmware": fw, "Job": j, "Changelog": changelog, "Project": projectURL}
+		"Available": available(), "Error": updates.err, "Run": run, "Supported": can, "Firmware": fw, "Displays": list, "Job": j, "Changelog": changelog, "Project": projectURL,
+		"AutoUpdate": c.AutoUpdate, "AutoFirmware": c.AutoFirmware}
 	if !updates.at.IsZero() {
 		v["Checked"] = updates.at
 	}
@@ -292,44 +300,72 @@ func postUpdateCheck(w http.ResponseWriter, r *http.Request) {
 var installMu sync.Mutex
 
 func postUpdateInstall(w http.ResponseWriter, r *http.Request) {
-	installMu.Lock()
-	defer installMu.Unlock()
-	updates.Lock()
-	v := available()
-	updates.Unlock()
-	switch {
-	case v == "":
-		sendError(w, 409, msg("update_none"))
-		return
-	case !canInstall():
-		sendError(w, 409, msg("update_unsupported"))
-		return
-	case installing():
-		sendError(w, 409, msg("update_running"))
-		return
-	case flashing():
-		sendError(w, 409, msg("job_running"))
+	e := beginInstall(false)
+	if e == nil {
+		w.WriteHeader(202)
 		return
 	}
-	run := UpdateRun{Version: v, From: version, Step: "download", Time: time.Now().Unix()}
+	status := 409
+	if c := asMsg(e).Code; c == "save_failed" || c == "update_start" {
+		status = 500
+	}
+	sendError(w, status, e)
+}
+
+// beginInstall startet die Installation der neuen Version, per Klick oder von selbst (auto).
+func beginInstall(auto bool) error {
+	installMu.Lock()
+	defer installMu.Unlock()
+	v := updateBadge()
+	switch {
+	case v == "":
+		return fail("update_none")
+	case !canInstall():
+		return fail("update_unsupported")
+	case installing():
+		return fail("update_running")
+	case jobRunning():
+		return fail("job_running")
+	}
+	run := UpdateRun{Version: v, From: version, Step: "download", Time: time.Now().Unix(), Auto: auto}
 	if e := writeRun(run); e != nil {
-		sendError(w, 500, msg("save_failed", e.Error()))
-		return
+		return fail("save_failed", e.Error())
 	}
 	if demoMode {
 		go demoUpdate(run)
-	} else if e := startInstaller(v); e != nil {
+	} else if e := startInstaller(v, auto); e != nil {
 		run.Step, run.Error = "failed", e.Error()
 		writeRun(run)
-		sendError(w, 500, msg("update_start", e.Error()))
+		return fail("update_start", e.Error())
+	}
+	return nil
+}
+
+// autoAllowed: Die Automatik darf v installieren. Eine zurückgerollte Version fasst sie nie wieder an, sonst
+// begänne nach jedem Rückfall alles von vorn; eine fehlgeschlagene (etwa ohne Internet) erst nach autoRetry.
+func autoAllowed(run *UpdateRun, v string, now time.Time) bool {
+	if run == nil || run.Version != v {
+		return true
+	}
+	return run.Step == "failed" && now.Sub(time.Unix(run.Time, 0)) >= autoRetry
+}
+
+// autoInstall installiert eine gefundene neue Version von selbst, wenn das eingeschaltet ist.
+func autoInstall() {
+	v := updateBadge()
+	if v == "" || !cfg().AutoUpdate || !canInstall() || installing() || jobRunning() || !autoAllowed(readRun(), v, time.Now()) {
 		return
 	}
-	w.WriteHeader(202)
+	if e := beginInstall(true); e != nil {
+		log.Println("Automatisches Update auf", v, "nicht gestartet:", e)
+		return
+	}
+	log.Println("Automatisches Update auf", v, "gestartet")
 }
 
 // startInstaller startet dieses Programm mit -update als eigene systemd-Einheit: Sie überlebt den Neustart des
 // Dienstes, und der feste Name verhindert zwei Installationen gleichzeitig.
-func startInstaller(v string) error {
+func startInstaller(v string, auto bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	conf, e := filepath.Abs(configPath)
@@ -343,6 +379,9 @@ func startInstaller(v string) error {
 		}
 	}
 	args = append(args, installDir+"/pbsdisplay", "-config", conf, "-update", v)
+	if auto {
+		args = append(args, "-auto")
+	}
 	out, e := exec.CommandContext(ctx, "systemd-run", args...).CombinedOutput()
 	if e != nil {
 		return fmt.Errorf("%w %s", e, strings.TrimSpace(string(out)))
@@ -351,12 +390,16 @@ func startInstaller(v string) error {
 }
 
 // runInstaller führt das eingebettete install.sh aus (Aufruf über -update).
-func runInstaller(v string) int {
+func runInstaller(v string, auto bool) int {
 	if _, ok := versionParts(v); !ok {
 		log.Println("Version ungültig:", v)
 		return 2
 	}
-	c := exec.Command("sh", "-s", "--", "--from-app", "--version", v)
+	args := []string{"-s", "--", "--from-app", "--version", v}
+	if auto {
+		args = append(args, "--auto")
+	}
+	c := exec.Command("sh", args...)
 	c.Stdin, c.Stdout, c.Stderr = strings.NewReader(installer), os.Stdout, os.Stderr
 	if e := c.Run(); e != nil {
 		log.Println("Installation:", e)
@@ -401,6 +444,10 @@ func afterUpdate() {
 			log.Println("update.json:", e)
 		}
 	}
+	if v.Auto && !cfg().AutoFirmware {
+		set("skipped") // die Update-Seite zeigt die ältere Firmware mit Verweis auf das Display
+		return
+	}
 	set("waiting")
 	dev := cfg().Device
 	if dev == virtualDevice {
@@ -419,7 +466,7 @@ func afterUpdate() {
 		return
 	}
 	set("running") // vor dem Versuch: Bricht er ab, wird er nicht von selbst wiederholt
-	if e := startJob(dev, "firmware"); e != nil {
+	if e := startJob(dev, "firmware", false); e != nil {
 		set("failed")
 		return
 	}
@@ -455,9 +502,14 @@ func demoUpdate(v UpdateRun) {
 		v.Step = s
 		writeRun(v)
 	}
+	if v.Auto && !cfg().AutoFirmware {
+		v.Firmware = "skipped"
+		writeRun(v)
+		return
+	}
 	v.Firmware = "running"
 	writeRun(v)
-	if e := startJob(demoChoices()["Serial"][0], "firmware"); e == nil {
+	if e := startJob(demoChoices()["Serial"][0], "firmware", false); e == nil {
 		for flashing() {
 			time.Sleep(200 * time.Millisecond)
 		}

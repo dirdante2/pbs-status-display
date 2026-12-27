@@ -98,6 +98,25 @@ func nicIPs(root, name string, addrs func(string) ([]string, error)) []string {
 	return nil
 }
 
+const linkDelay = 30 * time.Second // so lange muss eine Karte ohne Verbindung sein, bis es ein Alarm ist
+
+// linkWatch merkt sich je Karte den Beginn der Unterbrechung.
+type linkWatch map[string]time.Time
+
+var links = linkWatch{} // nur fast() greift zu
+
+// lost: Die Karte ist lange genug ohne Verbindung; kurze Unterbrechungen zählen nicht.
+func (w linkWatch) lost(name string, up bool, now time.Time) bool {
+	if up {
+		delete(w, name)
+		return false
+	}
+	if _, seen := w[name]; !seen {
+		w[name] = now
+	}
+	return now.Sub(w[name]) >= linkDelay
+}
+
 func fast(c Config, old *counters) Snapshot {
 	s := Snapshot{}
 	n := counters{at: time.Now()}
@@ -279,7 +298,7 @@ func fast(c Config, old *counters) Snapshot {
 	for _, name := range c.NICs {
 		if x, ok := present[name]; !ok {
 			s.alarm("nic_missing", name)
-		} else if !x.Up {
+		} else if links.lost(name, x.Up, time.Now()) {
 			s.alarm("nic_link", name)
 		}
 	}
@@ -313,13 +332,14 @@ func monitor() {
 		gauges.apply(&f.f, c.Average, now)
 		hist = append(trimCounters(hist, now), stand)
 		s := combine(f, aux)
+		settle(&s, time.Since(started))
 		mu.Lock()
 		state.Snapshot = s
 		mu.Unlock()
-		if aux.f.SlowDone {
+		if aux.f.SlowDone && !s.f.Starting {
 			pause(activeEvery)
 		} else {
-			time.Sleep(activeEvery) // auch im Sparbetrieb: Das Display wartet auf die erste vollständige Messung
+			time.Sleep(activeEvery) // auch im Sparbetrieb: Das Display wartet auf die erste gültige Messung
 		}
 	}
 }
@@ -341,24 +361,27 @@ func slow(c Config) Snapshot {
 	} else {
 		s.note("root_unreadable")
 	}
-	var stores []struct{ Name, Path string }
+	z, zfsErr := run("zpool", "list", "-H", "-o", "name,health,cap")
+	poolHealth := map[string]string{}
+	for _, line := range strings.Split(string(z), "\n") {
+		if f := strings.Fields(line); len(f) >= 3 {
+			poolHealth[f[0]] = f[1]
+		}
+	}
+	var stores []datastore
 	b, e := run("proxmox-backup-manager", "datastore", "list", "--output-format", "json")
 	if e != nil || json.Unmarshal(b, &stores) != nil {
 		s.note("stores_unreadable")
 	} else {
+		mounts := read("/proc/self/mountinfo")
 		for _, d := range stores {
-			var v syscall.Statfs_t
-			if syscall.Statfs(d.Path, &v) != nil || v.Blocks == 0 {
+			x := checkStore(d, mounts, poolHealth, func(path string) usage { return storeProbe.measure(path, probeLimit, diskUsage) })
+			if x.Missing {
 				s.alarm("store_missing", d.Name)
-				s.f.Stores = append(s.f.Stores, Store{Name: d.Name, Missing: true})
-				continue
-			}
-			used := v.Blocks - v.Bfree
-			pct := 100 * float64(used) / float64(used+v.Bavail)
-			if pct >= float64(c.FullPercent) {
+			} else if !x.Offline && x.Pct >= float64(c.FullPercent) {
 				s.alarm("store_full", d.Name)
 			}
-			s.f.Stores = append(s.f.Stores, Store{Name: d.Name, Pct: pct, Free: float64(v.Bavail) * float64(v.Bsize)})
+			s.f.Stores = append(s.f.Stores, x)
 		}
 	}
 	b, e = run("proxmox-backup-manager", "task", "list", "--all", "true", "--limit", "1000", "--output-format", "json")
@@ -367,9 +390,8 @@ func slow(c Config) Snapshot {
 	} else {
 		tasks(&s, b, time.Now().Unix()-int64(c.TaskHours)*3600)
 	}
-	z, e := run("zpool", "list", "-H", "-o", "name,health,cap")
 	seen := map[string]bool{}
-	if e == nil {
+	if zfsErr == nil {
 		for _, line := range strings.Split(string(z), "\n") {
 			f := strings.Fields(line)
 			if len(f) < 3 {

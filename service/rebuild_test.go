@@ -139,7 +139,7 @@ func TestDisplayTexts(t *testing.T) {
 		}
 	}
 	// Mit Firmware 1.2.0 gleiche Hinweise auf beiden Seiten
-	for _, s := range []string{"1: Anzeigen", "2: Quittieren", "Daten veraltet"} {
+	for _, s := range []string{"1: Anzeigen", "2: Quittieren", "Keine Verbindung"} {
 		if !strings.Contains(string(firmware.UI), `"`+s+`"`) || !strings.Contains(string(firmware.UI), `"`+englishText[s]+`"`) {
 			t.Error("ui.py:", s)
 		}
@@ -369,6 +369,34 @@ func TestAfterUpdate(t *testing.T) {
 	} {
 		if g := run(c.v, c.dev, c.fw); g != c.want {
 			t.Error(c.name, g)
+		}
+	}
+}
+
+// Nach einem automatischen Update entscheidet der Schalter über das Display, nach einem Klick nicht.
+func TestAfterAutoUpdate(t *testing.T) {
+	tempConfig(t)
+	oldPanel := state.Panel
+	defer func() { mu.Lock(); state.Panel = oldPanel; mu.Unlock() }()
+	for _, c := range []struct {
+		auto, display bool
+		want          string
+	}{{true, false, "skipped"}, {true, true, "ok"}, {false, false, "ok"}} {
+		mu.Lock()
+		state.Config.Device, state.Panel, job = "/dev/serial/by-id/fehlt", &Panel{Version: firmware.Version}, Job{}
+		mu.Unlock()
+		if e := updateConfig(ConfigPatch{AutoUpdate: &c.auto, AutoFirmware: &c.display}.apply); e != nil {
+			t.Fatal(e)
+		}
+		if x := cfg(); x.AutoUpdate != c.auto || x.AutoFirmware != c.display {
+			t.Fatal("nicht gespeichert")
+		}
+		if e := writeRun(UpdateRun{Version: version, Step: "ok", Auto: c.auto, Time: time.Now().Unix()}); e != nil {
+			t.Fatal(e)
+		}
+		afterUpdate()
+		if g := readRun().Firmware; g != c.want {
+			t.Error(c, g)
 		}
 	}
 }

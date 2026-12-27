@@ -11,13 +11,15 @@ type Store struct {
 	Name    string
 	Pct     float64
 	Free    float64 // Byte
-	Missing bool
+	Missing bool    // nicht lesbar: Pool ausgefallen oder nicht eingehängt
+	Offline bool    // in PBS abgeschaltet, nicht geprüft
 }
 
 // Zustände, die der Dienst selbst vergibt; übersetzt wird erst bei der Anzeige.
 const (
-	missing    = "MISSING"
-	diskFailed = "FAILED"
+	missing      = "MISSING"
+	diskFailed   = "FAILED"
+	storeOffline = "OFFLINE"
 )
 
 type Pool struct {
@@ -59,6 +61,7 @@ type Facts struct {
 	NICs                                          []NIC
 	Shelly                                        *ShellyValue
 	SlowDone                                      bool
+	Starting                                      bool          // Startzeit des Dienstes, noch keine Alarme
 	Jobs                                          []FinishedJob `json:"-"` // erfolgreich beendete Backups und Prüfungen, nur für Webhooks
 }
 
@@ -148,7 +151,9 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 	var m []Menu
 	// Alarme immer zuerst: Startseite des Displays
 	al := Menu{Page: pg("alarme", t("ALARME"), "OK")} // allein: großes Wort
-	if len(f.Active) > 0 {
+	if f.Starting {
+		al = Menu{Page: pg("alarme", t("ALARME"), t("Pruefung laeuft"))}
+	} else if len(f.Active) > 0 {
 		al.Lines = pg("", "", append([]string{t("OK, gerade aktiv:")}, activityLines(f.Active, 2, lang)...)...).Lines
 	}
 	if len(alarms) > 0 {
@@ -186,7 +191,7 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 	pending := t("Pruefung laeuft")
 	store := Menu{Page: pg("speicher", t("SPEICHER"), pending)}
 	if f.SlowDone {
-		worst, gone := -1.0, 0
+		worst, gone, off := -1.0, 0, 0
 		var sub []Page
 		root := ""
 		if f.Root != nil {
@@ -198,6 +203,11 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 			if s.Missing {
 				gone++
 				sub = append(sub, pg(id, "STORE "+s.Name, t("FEHLT")))
+				continue
+			}
+			if s.Offline {
+				off++
+				sub = append(sub, pg(id, "STORE "+s.Name, t("DEAKTIVIERT")))
 				continue
 			}
 			if s.Pct > worst {
@@ -231,6 +241,8 @@ func buildMenu(f Facts, alarms []Alarm, lang string) []Menu {
 			l1 = tf("%d Stores, max %.1f%%", len(f.Stores), worst)
 			if gone > 0 {
 				l1 = tf("%d Stores, %d fehlt", len(f.Stores), gone)
+			} else if off == len(f.Stores) {
+				l1 = tf("%d Stores deaktiviert", off)
 			}
 		}
 		l1 += root

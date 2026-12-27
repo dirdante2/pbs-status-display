@@ -1,6 +1,8 @@
 import { t, has, date, day, message } from './i18n.js'
 import { get, post } from './api.js'
 import { h, icon, button, link, head, back, panel, pairs, note, details, refresh, busy, confirm } from './ui.js'
+import { firmwareText } from './device.js'
+import { device as displayName } from './names.js'
 
 const running = r => r && !['ok', 'failed', 'rolled_back'].includes(r.Step)
 const flashing = r => r?.Step == 'ok' && ['waiting', 'running'].includes(r.Firmware)
@@ -31,6 +33,22 @@ export default async function update(box, app) {
     if (r.Firmware == 'failed') return note('warn', h('p', t('update.ok.nofirmware', { version: r.Version })), h('div', link('display', t('set.device'), '#/settings/device')))
     return note('good', h('p', t('update.ok', { version: r.Version })))
   }
+  // Firmware der angeschlossenen Displays; aufgespielt wird sie auf der Seite des Displays
+  function displays(d) {
+    const old = d.Displays.filter(x => x.Outdated).length || Number(d.Firmware.Outdated)
+    return panel('display', t('version.firmware'), old > 0 && note('info', h('p', old > 1 ? t('firmware.outdated.many', { n: old, version: d.Firmware.Bundled }) : t('firmware.outdated', { version: d.Firmware.Bundled }))),
+      d.Displays.length ? pairs(d.Displays.map(x => [displayName(x.Path), firmwareText(x, d.Firmware.Bundled)])) : h('p.muted', d.Firmware.Installed || t('found.nothing')),
+      h('div.btns', link('display', t('found.open'), '#/settings/device', old ? '.main' : '')))
+  }
+  // Schalter für die Automatik: speichert sofort
+  function toggle(d, key, name, err, off) {
+    const b = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(d[key]), 'aria-label': t(name), 'data-key': key, onclick: async () => {
+      await busy(b, err, async () => { await post('config', { [key]: !d[key] }); await load() })
+      out.querySelector(`[data-key=${key}]`)?.focus({ preventScroll: true })
+    } })
+    b.disabled = off
+    return h('div.option', h('div', h('strong', t(name)), h('p.small.muted', t(name + '.text'))), b)
+  }
   function build(d) {
     const go = button('update', t('update.go', { version: d.Available }), async () => {
       if (await confirm(t('update.go', { version: d.Available }), [t('update.ask'), t('update.ask.alarm')], t('update.start'))) busy(go, err, async () => { await post('update/install'); tried = true; await load() })
@@ -47,8 +65,10 @@ export default async function update(box, app) {
         pairs([fresh && [t('version.new'), h('strong.ok', d.Available)], [t('version.installed'), h('strong', d.Version)]], '.versions'),
         d.Error && h('p.err', message(d.Error)), fresh && !d.Supported && note('info', h('p', message({ Code: 'update_unsupported' }))),
         !active && h('div.btns', fresh && d.Supported && go, check), err,
-        pairs([[t('version.firmware'), d.Firmware.Installed || t('na')], [t('version.checked'), d.Checking ? t('update.checking') : d.Checked ? date(d.Checked) : t('never')]]),
-        h('p.small.muted', t('update.auto'))),
+        pairs([[t('version.checked'), d.Checking ? t('update.checking') : d.Checked ? date(d.Checked) : t('never')]]),
+        h('div.options', toggle(d, 'AutoUpdate', 'auto.app', err, !d.Supported), toggle(d, 'AutoFirmware', 'auto.display', err, !d.Supported || !d.AutoUpdate)),
+        h('p.small.muted', !d.Supported && !fresh ? message({ Code: 'update_unsupported' }) : d.AutoUpdate ? t('update.auto.on') : t('update.auto'))),
+      displays(d),
       fresh && panel('info', t('update.changes', { version: d.Available }), d.Latest.Changes.filter(c => c.Items.length).map(release), d.Latest.URL && h('p', outside(d.Latest.URL, t('update.page')))),
       panel('pages', t('changes'), now.map(release), earlier.length > 0 && details(t('changes.earlier'), earlier.map(release)), h('p', outside(d.Project + '/blob/main/CHANGELOG.md', t('about.changelog')))),
       panel('info', t('about'), h('p', t('about.text')), h('p', t('about.github')),

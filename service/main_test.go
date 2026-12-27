@@ -30,8 +30,8 @@ func TestTaskAck(t *testing.T) {
 }
 func TestWire(t *testing.T) {
 	c := Config{IdleSeconds: 60, AlarmSeconds: 60, OfflineSeconds: 20}
-	b, e := pack([]Menu{{Page: pg("x", "Äabcdefghijklmnopqrstuvwxyz0123456789", "x"), Sub: []Page{pg("y", "S", "1")}}}, nil, false, c)
-	if e != nil || string(b) != "[[[\"?abcdefghijklmnopqrstuvwxyz01234\",\"x\",\"\",\"\",[[\"S\",\"1\",\"\",\"\"]]]],[],60,60,20,0,\"de\"]\n" {
+	b, e := pack([]Menu{{Page: pg("x", "Äabcdefghijklmnopqrstuvwxyz0123456789", "x"), Sub: []Page{pg("y", "S", "1")}}}, nil, false, "", c)
+	if e != nil || string(b) != "[[[\"?abcdefghijklmnopqrstuvwxyz01234\",\"x\",\"\",\"\",[[\"S\",\"1\",\"\",\"\"]]]],[],60,60,20,0,\"de\",\"\"]\n" {
 		t.Fatal(string(b), e)
 	}
 	var pnl Panel

@@ -131,7 +131,7 @@ func alarmFate(a Alarm, s Snapshot, c Config) fate {
 	watched := func(list []string) bool {
 		return slices.ContainsFunc(list, func(v string) bool { return filepath.Base(v) == a.Arg })
 	}
-	if !s.f.SlowDone {
+	if !s.f.SlowDone || covered(a, s) {
 		return unknown
 	}
 	switch a.Code {
@@ -160,7 +160,7 @@ func alarmFate(a Alarm, s Snapshot, c Config) fate {
 			return unknown
 		}
 		i := slices.IndexFunc(s.f.Stores, func(x Store) bool { return x.Name == a.Arg })
-		if i < 0 {
+		if i < 0 || s.f.Stores[i].Offline {
 			return dropped
 		}
 		if s.f.Stores[i].Missing {
@@ -418,7 +418,7 @@ func watchWebhooks() {
 		mu.Lock()
 		s, c := state.Snapshot, state.Config
 		mu.Unlock()
-		if !s.Updated.IsZero() && ready(s) {
+		if ready(s) {
 			stepWebhooks(s, c, updateBadge(), time.Now())
 		}
 	}

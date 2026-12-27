@@ -166,6 +166,11 @@ details[open]>summary svg{transform:rotate(90deg)}
 .switch{flex:none;display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 .25rem;border:0;background:none}
 .switch::before{content:"";width:2.75rem;height:1.5rem;border-radius:1rem;border:2px solid var(--edge);background:radial-gradient(circle at .6rem 50%,var(--edge) .42rem,transparent .47rem)}
 .switch[aria-checked=true]::before{border-color:var(--accent);background:radial-gradient(circle at calc(100% - .6rem) 50%,var(--on-accent) .42rem,transparent .47rem) var(--accent)}
+.switch:disabled{opacity:.45;cursor:default}
+.option{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.6rem 0;border-top:1px solid var(--line)}
+.option:last-child{border-bottom:1px solid var(--line)}
+.option>div{min-width:0}
+.option p{margin:.15rem 0 0}
 
 /* Formulare */
 form{display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr)}

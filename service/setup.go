@@ -41,13 +41,21 @@ type Job struct {
 	Error                *Msg
 	Percent              int
 	Running, Done        bool
+	own                  bool // betrifft das angesteuerte Display, die Anzeige muss pausieren
 }
 
 var job Job // geschützt durch mu
 // portMu: Es greift immer nur einer auf den Controller zu, die Anzeige oder die Einrichtung.
 var portMu sync.Mutex
 
+// flashing: Ein Vorgang braucht den Anschluss des angesteuerten Displays.
 func flashing() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return job.Running && job.own
+}
+
+func jobRunning() bool {
 	mu.Lock()
 	defer mu.Unlock()
 	return job.Running
@@ -302,8 +310,9 @@ func awaitProgram(dev, action string) error {
 	return fail("board_no_reply")
 }
 
-func runJob(dev, action string) {
-	e := setup(dev, action)
+func runJob(dev, action string, own, keep bool) {
+	e := setup(dev, action, own, keep)
+	forget(dev)
 	mu.Lock()
 	job.Running, job.Done = false, e == nil
 	if e != nil {
@@ -320,7 +329,8 @@ func runJob(dev, action string) {
 	}
 }
 
-func setup(dev, action string) error {
+// keep: Das angesteuerte Display bleibt, wie es ist, auch wenn ein anderes neue Firmware bekommt.
+func setup(dev, action string, own, keep bool) error {
 	if demoMode {
 		for i := 5; i < 100; i += 5 {
 			step(i, "copy")
@@ -328,8 +338,12 @@ func setup(dev, action string) error {
 		}
 		return nil
 	}
-	portMu.Lock() // wartet, bis die Anzeige den Anschluss freigibt
-	defer portMu.Unlock()
+	if own {
+		portMu.Lock() // wartet, bis die Anzeige den Anschluss freigibt
+		defer portMu.Unlock()
+	}
+	otherMu.Lock()
+	defer otherMu.Unlock()
 	p, e := openPort(dev)
 	if e != nil {
 		return e
@@ -342,6 +356,9 @@ func setup(dev, action string) error {
 	step(90, "restart")
 	if e = awaitProgram(dev, action); e != nil {
 		return e
+	}
+	if keep {
+		return nil
 	}
 	// Eingerichteten Controller gleich als Anzeige verwenden
 	return updateConfig(func(c *Config) error {
@@ -368,20 +385,23 @@ func controllers() []string {
 }
 
 func getDevice(w http.ResponseWriter, r *http.Request) {
-	devs := controllers()
+	devs, list := controllers(), displays()
 	mu.Lock()
-	v := map[string]interface{}{"Devices": devs, "Boot": len(glob(bootGlob)) > 0, "Job": job, "Firmware": firmwareState(),
+	v := map[string]interface{}{"Devices": devs, "Displays": list, "Boot": len(glob(bootGlob)) > 0, "Job": job, "Firmware": firmwareState(),
 		"USB": state.USB, "Current": state.Config.Device, "Panel": state.Panel}
 	mu.Unlock()
 	send(w, v)
 }
 
 func postDevice(w http.ResponseWriter, r *http.Request) {
-	var q struct{ Device, Action string }
+	var q struct {
+		Device, Action string
+		Keep           bool // angesteuertes Display nicht wechseln
+	}
 	if !receive(w, r, &q) {
 		return
 	}
-	if q.Action != "test" && q.Action != "firmware" {
+	if q.Action != "test" && q.Action != "firmware" && q.Action != "blink" {
 		sendError(w, 400, msg("bad_input"))
 		return
 	}
@@ -389,11 +409,19 @@ func postDevice(w http.ResponseWriter, r *http.Request) {
 		sendError(w, 404, msg("no_device"))
 		return
 	}
+	if q.Action == "blink" {
+		if e := blink(q.Device); e != nil {
+			sendError(w, 409, e)
+			return
+		}
+		w.WriteHeader(204)
+		return
+	}
 	if installing() {
 		sendError(w, 409, msg("update_running"))
 		return
 	}
-	if e := startJob(q.Device, q.Action); e != nil {
+	if e := startJob(q.Device, q.Action, q.Keep); e != nil {
 		sendError(w, 409, e)
 		return
 	}
@@ -401,14 +429,15 @@ func postDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 // startJob ist der einzige Weg, etwas auf den Controller zu spielen: immer nur ein Vorgang gleichzeitig.
-func startJob(dev, action string) error {
+func startJob(dev, action string, keep bool) error {
+	own := !keep || sameDevice(dev, cfg().Device)
 	mu.Lock()
 	defer mu.Unlock()
 	if job.Running {
 		return fail("job_running")
 	}
-	job = Job{Action: action, Device: dev, Step: "wait_port", Running: true}
-	go runJob(dev, action)
+	job = Job{Action: action, Device: dev, Step: "wait_port", Running: true, own: own}
+	go runJob(dev, action, own, keep)
 	return nil
 }
 

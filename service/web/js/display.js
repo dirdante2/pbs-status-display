@@ -1,6 +1,10 @@
 // Zeichnet eine Displayseite wie firmware/main.py: Kopf 8x8 gedimmt, Linie, darunter drei Zeilen 8x16 oder ein großes Wort.
 const S = 4 // Zeichenfläche viermal so fein wie das OLED (256x64)
 
+// Symbole der Kopfzeile, Steuerzeichen 1-4: Backup, Verify, Sync, Alarm. Gleich in firmware/ui.py
+const icons = ['101054381082fe00', '0002068cd8702000', '08fc0800207e2000', '10387c7c7cfe1000']
+const iconAt = ch => icons[ch.charCodeAt(0) - 1]
+
 export function canvas(label) {
   const c = document.createElement('canvas')
   c.className = 'oled'; c.width = 256 * S; c.height = 64 * S
@@ -22,7 +26,12 @@ export function draw(c, lines) {
   const x = c.getContext('2d')
   x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height)
   if (!lines) return
-  glyphs(x, lines[0].slice(0, 32), 0, 0, 8, 9, 'rgb(255 200 97/.68)')
+  const top = [...lines[0].slice(0, 32)]
+  glyphs(x, top.map(ch => iconAt(ch) ? ' ' : ch).join(''), 0, 0, 8, 9, 'rgb(255 200 97/.68)')
+  x.fillStyle = '#ffc861'
+  top.forEach((ch, i) => iconAt(ch)?.match(/../g).forEach((row, y) => {
+    for (let b = 0; b < 8; b++) if (parseInt(row, 16) & 128 >> b) x.fillRect((i * 8 + b) * S, y * S, S, S)
+  }))
   x.fillStyle = 'rgb(255 200 97/.25)'; x.fillRect(0, 10 * S, c.width, S)
   if (lines.length == 2) {
     const w = lines[1].slice(0, 8)

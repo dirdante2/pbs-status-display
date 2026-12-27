@@ -70,10 +70,14 @@ func virtual() {
 					if len(pkt) > 6 {
 						json.Unmarshal(pkt[6], &ui.Lang)
 					}
+					ui.Jobs = ""
+					if len(pkt) > 7 {
+						json.Unmarshal(pkt[7], &ui.Jobs)
+					}
 					ui.IdleMs, ui.DurationMs, timeout = idle*1000, dur*1000, lim*1000
 					last = now
 					ui.fit(counts(menus))
-					ui.update(now, alarms)
+					ui.update(now, alarms, false)
 					st := ui.state(now)
 					notePanel(st)
 					mu.Lock()
@@ -84,11 +88,7 @@ func virtual() {
 			}
 		}
 		lost := now >= graceMs && now-last >= timeout
-		all := alarms
-		if lost {
-			all = append(append([]string{}, alarms...), lostAlarm)
-		}
-		ui.update(now, all)
+		ui.update(now, alarms, lost)
 		ui.hold(now, lost)
 		// alle wartenden Ereignisse abarbeiten; Dauer nach Eingangszeit, daher geht kein kurzer Klick verloren
 		for len(keyDown) > 0 {

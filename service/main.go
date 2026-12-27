@@ -30,6 +30,7 @@ type Config struct {
 	RAMTempC, NICTempC                                                                       int
 	Language                                                                                 string    `json:",omitempty"` // de oder en, leer = de
 	Average                                                                                  bool      `json:",omitempty"` // Durchschnitt über 20 Sekunden statt Live-Werten
+	AutoUpdate, AutoFirmware                                                                 bool      `json:",omitempty"` // neue Versionen selbst installieren, danach auch das Display
 	Order, Hidden                                                                            []string  `json:",omitempty"` // Seiten-IDs: Reihenfolge und ausgeblendete
 	ServerName, ServerAddress, DisplayURL                                                    string    `json:",omitempty"` // Serverangaben für Webhooks, leer = nicht mitsenden
 	Webhooks                                                                                 []Webhook `json:",omitempty"`
@@ -90,7 +91,7 @@ type Status struct {
 
 // version ist die App-Version (Dienst); die Firmware zählt eigenständig in firmware/main.py.
 // Sie wird beim Build per -ldflags "-X main.version=X.Y.Z.A" gesetzt
-var version = "0.6.0"
+var version = "0.7.0"
 var mu sync.Mutex
 
 // cfg liefert die aktuelle Konfiguration (im Web änderbar).
@@ -100,12 +101,23 @@ func cfg() Config {
 	return state.Config
 }
 
-// started: Beginn des Dienstes, siehe ready().
+// started: Beginn des Dienstes, siehe settle().
 var started = time.Now()
 
-// ready: Die erste langsame Prüfung ist durch. Vorher fehlen Alarme im Paket, das Display hielte sie danach für neu
-// und würde bereits bestätigte erneut melden. Nach einer Minute geht es auch ohne weiter.
-func ready(s Snapshot) bool { return s.f.SlowDone || time.Since(started) > time.Minute }
+// startDelay: So lange nach dem Start des Dienstes gibt es keine Alarme. Beim Einschalten des Servers sind Netzwerk,
+// Laufwerke und Datastores noch nicht alle da.
+const startDelay = time.Minute
+
+// settle kennzeichnet Messungen aus der Startzeit und nimmt ihnen die Alarme.
+func settle(s *Snapshot, age time.Duration) {
+	if age < startDelay {
+		s.f.Starting, s.Alarms = true, nil
+	}
+}
+
+// ready: Die Messung darf ans USB-Display und in die Webhooks. Während der Startzeit fehlen die Alarme; das Display
+// hielte sie für behoben und würde bereits bestätigte danach erneut melden.
+func ready(s Snapshot) bool { return !s.Updated.IsZero() && !s.f.Starting }
 
 var state Status
 
@@ -163,7 +175,7 @@ func wirePage(p Page) []interface{} {
 // packetMax: So viel nimmt der Controller je Zeile an (8192 Byte Puffer).
 const packetMax = 8000
 
-// wire: [[[titel, z1, z2, z3, [[titel, z1, z2, z3], ...]], ...], alarme, idle, alarmdauer, offline, backup, sprache]
+// wire: [[[titel, z1, z2, z3, [[titel, z1, z2, z3], ...]], ...], alarme, idle, alarmdauer, offline, backup, sprache, laufende Jobs]
 func wire(s Snapshot, c Config) ([]byte, error) {
 	busy := s.f.Tasks != nil && s.f.Tasks.Running > 0
 	send, omitted := limitAlarms(s.Alarms)
@@ -172,10 +184,10 @@ func wire(s Snapshot, c Config) ([]byte, error) {
 	for _, a := range send {
 		texts = append(texts, a.text(c.lang()))
 	}
-	return pack(arrange(buildMenu(s.f, s.Alarms, c.lang()), c), texts, busy, c)
+	return pack(arrange(buildMenu(s.f, s.Alarms, c.lang()), c), texts, busy, jobIcons(s.f.Active), c)
 }
 
-func pack(menu []Menu, alarms []string, busy bool, c Config) ([]byte, error) {
+func pack(menu []Menu, alarms []string, busy bool, icons string, c Config) ([]byte, error) {
 	a := []string{}
 	for _, v := range alarms {
 		a = append(a, ascii(v))
@@ -199,7 +211,7 @@ func pack(menu []Menu, alarms []string, busy bool, c Config) ([]byte, error) {
 			}
 			p = append(p, append(wirePage(m.Page), sub))
 		}
-		b, err := json.Marshal([]interface{}{p, a, c.IdleSeconds, c.AlarmSeconds, c.OfflineSeconds, run, c.lang()})
+		b, err := json.Marshal([]interface{}{p, a, c.IdleSeconds, c.AlarmSeconds, c.OfflineSeconds, run, c.lang(), icons})
 		if err != nil {
 			return nil, err
 		}
@@ -239,6 +251,13 @@ func combine(fast, slow Snapshot) Snapshot {
 	for _, v := range []Snapshot{fast, slow} {
 		s.Alarms = append(s.Alarms, v.Alarms...)
 		s.Notes = append(s.Notes, v.Notes...)
+	}
+	all := s
+	s.Alarms = nil
+	for _, a := range all.Alarms {
+		if !covered(a, all) {
+			s.Alarms = append(s.Alarms, a)
+		}
 	}
 	sortAlarms(s.Alarms)
 	return s
@@ -282,6 +301,7 @@ func main() {
 	demoSetup := flag.Bool("demo-setup", false, "wie -demo, beginnt aber mit der Ersteinrichtung und verlangt die Anmeldung")
 	reset := flag.Bool("reset-password", false, "Passwort löschen, die Webseite fragt danach nach einem neuen")
 	update := flag.String("update", "", "diese Version installieren (ruft die Webseite auf)")
+	auto := flag.Bool("auto", false, "zu -update: Die App hat das Update selbst gestartet")
 	flag.Parse()
 	configPath = *path
 	if *reset {
@@ -293,7 +313,7 @@ func main() {
 		return
 	}
 	if *update != "" {
-		os.Exit(runInstaller(*update))
+		os.Exit(runInstaller(*update, *auto))
 	}
 	c, err := loadConfig(*path)
 	if err != nil {

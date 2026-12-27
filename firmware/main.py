@@ -1,10 +1,10 @@
 # MicroPython, RP2040 Zero
-import sys, time, select, json, framebuf
+import sys, os, time, select, json, framebuf
 from machine import Pin, SPI, WDT, PWM
-from ui import UI, led_level, LOST, GRACE
+from ui import UI, led_level, GRACE, ICONS, FIND, START, start_tone
 
 # Firmware-Version, unabhängig von der App-Version. Bei jeder Änderung an main.py oder ui.py erhöhen.
-VERSION = "1.2.0"
+VERSION = "1.5.0"
 
 
 led = PWM(Pin(0))
@@ -31,10 +31,18 @@ send(bytes.fromhex("aea1c8608170a83fad81d550d300d922db35dc3530a4a6"))
 buf = bytearray(8192)
 fb = framebuf.FrameBuffer(buf, 256, 64, framebuf.GS4_HMSB)
 row = framebuf.FrameBuffer(bytearray(256), 256, 8, framebuf.MONO_HLSB)
+icons = [bytes.fromhex(s) for s in ICONS]
 def draw(lines):
     # Kopfzeile 8x8 (gedimmt), darunter 3 Zeilen 8x16 (Schrift senkrecht verdoppelt), je 32 Zeichen
     fb.fill(0)
-    fb.text(lines[0][:32], 0, 0, 9)
+    for i, ch in enumerate(lines[0][:32]):
+        if 0 < ord(ch) <= len(icons):
+            for y, bits in enumerate(icons[ord(ch)-1]):
+                for x in range(8):
+                    if bits & (128 >> x):
+                        fb.pixel(i*8+x, y, 15)
+        else:
+            fb.text(ch, i*8, 0, 9)
     fb.hline(0, 9, 256, 3)
     if len(lines) == 2:
         # großes Wort: 8x8-Schrift 4fach, mittig
@@ -80,6 +88,7 @@ poll.register(sys.stdin, select.POLLIN)
 ui = UI()
 ui.idle = 60000
 ui.duration = 60000
+ui.until = START
 if DEMO:
     ui.page = 1
     ui.until = ui.idle
@@ -93,10 +102,29 @@ def report(now):
     s["lines"] = ui.lines(now, now, menus, lost)
     print(json.dumps(s))
 
+# Merker im Flash: Host hat sich abgemeldet. Übersteht, dass der USB-Port beim Ausschalten kurz Strom verliert.
+OFF_FILE = "pbs_aus"
+off = OFF_FILE in os.listdir()
+
+def set_off(v):
+    global off
+    if v == off:
+        return
+    off = v
+    try:
+        if v:
+            with open(OFF_FILE, "w") as f:
+                f.write("1")
+        else:
+            os.remove(OFF_FILE)
+        os.sync()
+    except OSError:
+        pass  # ohne Merker gilt der Zustand nur bis zum Neustart des Controllers
+
 counts = [0]
 alarms = []
 busy = lost = False
-last = elapsed = 0
+last = elapsed = find = 0
 grace = GRACE  # erste Prüfung erst 5 min nach Start
 timeout = 20000
 raw = stable = 1
@@ -112,6 +140,7 @@ while True:
     now = elapsed
     if DEMO and now >= next_sample:
         menus, busy = snapshot(now)
+        ui.jobs = "b" if busy else ""
         counts = [len(m[4]) for m in menus]
         next_sample = now + 2000
     for _ in range(256):
@@ -130,8 +159,20 @@ while True:
                         print(json.dumps([ui.state(now), menus[1][:4], busy]))
                     raise ValueError
                 if data == "bye":
-                    # Host fährt geordnet herunter: 5 min Schonfrist statt Alarm
+                    # Dienst startet oder endet: 5 min Schonfrist bis zu den nächsten Daten
+                    set_off(False)
                     grace = now + GRACE
+                    raise ValueError
+                if data == "off":
+                    # Host wird geordnet beendet: bis zu den nächsten Daten kein Verbindungsalarm
+                    set_off(True)
+                    ui.off(now)
+                    alarms = [a for a in alarms if a in ui.active]
+                    raise ValueError
+                if data == "blink":
+                    # Webseite sucht dieses Display
+                    find = now + FIND
+                    report(now)
                     raise ValueError
                 if data in ("short", "long"):
                     # Knopf auf der Webseite
@@ -147,8 +188,10 @@ while True:
                     counts = [len(m[4]) for m in menus]
                     if len(data) > 6:
                         ui.lang = data[6]
+                    ui.jobs = data[7] if len(data) > 7 and isinstance(data[7], str) else ""
                     ui.idle, ui.duration, timeout = idle*1000, duration*1000, limit*1000
                     last = now
+                    set_off(False)
                     ui.fit(counts)
                     ui.update(now, alarms)
                     report(now)
@@ -158,8 +201,8 @@ while True:
         elif len(packet) < 8192:
             if c:
                 packet.append(ord(c))
-    lost = not DEMO and now >= grace and now-last >= timeout
-    ui.update(now, alarms + ([LOST] if lost else []))
+    lost = not DEMO and (off or now >= grace and now-last >= timeout)
+    ui.update(now, alarms, lost and not off)
     ui.hold(now, lost)
     if raw != key():
         raw = key()
@@ -173,8 +216,8 @@ while True:
     if not stable and down is not None and elapsed-down >= 1000:
         ui.press(now, counts, True)
         down = None
-    buzz(now < ui.sound)
-    led.duty_u16(int(65535 * led_level(elapsed, bool(ui.pending), busy and not lost)))
+    buzz(now < ui.sound or start_tone(now))
+    led.duty_u16(int(65535 * led_level(elapsed, bool(ui.pending), busy and not lost, now < find, now < START)))
     lines = ui.lines(now, elapsed, menus, lost)
     if shown != lines:
         if lines:

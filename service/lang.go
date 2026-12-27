@@ -35,6 +35,8 @@ var englishText = map[string]string{
 	"%.1f GiB frei":                   "%.1f GiB free",
 	"%.2f TiB frei":                   "%.2f TiB free",
 	"FEHLT":                           "MISSING",
+	"DEAKTIVIERT":                     "DISABLED",
+	"%d Stores deaktiviert":           "%d stores disabled",
 	"Stores: keine lesbar":            "Stores: none readable",
 	"%d Stores, max %.1f%%":           "%d stores, max %.1f%%",
 	"%d Stores, %d fehlt":             "%d stores, %d missing",
@@ -70,9 +72,9 @@ var englishText = map[string]string{
 	"NETZ GESAMT":                     "NETWORK TOTAL",
 	" von ":                           " of ",
 	// Rahmen, gleich in firmware/ui.py
-	"1: Anzeigen":    "1: Show",
-	"2: Quittieren":  "2: Acknowledge",
-	"Daten veraltet": "Data outdated",
+	"1: Anzeigen":      "1: Show",
+	"2: Quittieren":    "2: Acknowledge",
+	"Keine Verbindung": "No connection",
 	// Ersatzanzeige auf der Webseite
 	"Warte auf Host":          "Waiting for host",
 	"Display nicht verbunden": "Display not connected",

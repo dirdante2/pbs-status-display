@@ -23,10 +23,11 @@ Layout 256 × 64: an 8 px header (title, `>` = has sub menu, page `x/n`, `!n` = 
 below three lines of 8 × 16 characters, 32 per line. A page with a single short word is drawn large (`OK`).
 In a sub menu the header shows the main page as well, e.g. `3>2/4`.
 
-LED: unacknowledged alarm = fast red blinking (150 ms); running backup = slow pulse (4 s, PWM); otherwise off.
+LED: unacknowledged alarm = fast red blinking (150 ms); running backup = slow pulse (4 s, PWM); first minute after power-on = steady; `"blink"` = slow blinking (500 ms); otherwise off.
 
 ## Alarm flow
 
+0. After power-on the display and the red button light stay on for 1 minute, the buzzer beeps short, short, long.
 1. A new alarm starts the buzzer, the blinking LED and the alarm page for `AlarmSeconds`.
 2. Without interaction buzzer and display go off after that time; the LED keeps blinking, even if the cause
    has disappeared meanwhile.
@@ -36,11 +37,20 @@ LED: unacknowledged alarm = fast red blinking (150 ms); running backup = slow pu
 
 The web page lists active and unacknowledged alarms and can acknowledge them as well.
 
+Consequences of a worse alarm are not reported separately: failed backups or verifications of a missing datastore, a full
+pool that is dead, error counters of a degraded pool (unless data is damaged). Disk, pool and datastore alarms stay side by side.
+
+There are no alarms during the first 60 seconds after the service starts, so that network, disks and datastores can come up. The
+display gets its first pages after that. A network card without link raises an alarm after 30 seconds.
+
 ### Connection alarm "USB / Host"
 
 If the controller receives no data for `OfflineSeconds` (host frozen, cable, service dead), it raises the
-alarm and beeps until acknowledged twice or data returns. The first check starts 5 minutes after controller
-start. On an orderly shutdown (systemd stop, reboot) the service sends `"bye"`, which also grants 5 minutes of grace.
+alarm and beeps until acknowledged (two presses) or data returns, at most 10 minutes; the LED keeps blinking. The display goes off after `AlarmSeconds`. The first check starts 5 minutes after controller
+start. On an orderly end (shutdown, reboot, service stop) the service sends `"off"` (firmware 1.5.0 or later): no alarm until
+data returns, the display shows `PBS OFFLINE` / `Keine Verbindung` for `IdleSeconds` and again on a press. The controller
+remembers this in flash, so a short loss of USB power does not matter. Older firmware only gets 5 minutes of grace (`"bye"`).
+While the connection is lost, only this alarm is shown; other unacknowledged alarms return with the data if their cause persists.
 A frozen host sends nothing and therefore triggers the alarm. The controller needs power for this, so use a
 USB header that stays powered, or accept that the alarm only covers a running machine.
 
@@ -67,8 +77,9 @@ Notes:
 - Every finished backup or verify task with a status other than OK counts as failed, warnings included.
 - Running activities on the start page come from the task list, ZFS and `/proc/mdstat`, so they lag up to a minute. Open
   consoles do not count.
-- Datastore usage comes from `statfs` on the datastore path. If the pool is missing, this measures the
-  filesystem below instead. Missing pools are only detected through the `Pools` list.
+- Datastore usage comes from `statfs` on the datastore path. A datastore counts as failed if its ZFS pool is
+  `SUSPENDED`, `FAULTED` or `UNAVAIL`, its `.chunks` folder is missing (not mounted) or access takes over 5 s. On a
+  `DEGRADED` pool it is still OK. Datastores in PBS maintenance mode `offline` are not checked.
 - Missing values and hanging commands are shown as such but are not a reliable failure detection.
 
 **Power saving** (`idle.go`): if the display is off and no web request came in for 15 s, measurements,
@@ -94,6 +105,8 @@ saving writes the file atomically and applies immediately, no restart needed.
 | `Ignored` | `[]` | disks deselected on the web page; never re-added |
 | `NICs` / `IgnoredNICs` | auto | same for physical network cards |
 | `Average` | `false` | `true`: CPU load, clock, power, network and pool rates as an average over 10 s instead of live values |
+| `AutoUpdate` | `false` | `true`: install a new app version right after the daily check |
+| `AutoFirmware` | `false` | `true`: after an automatic update, also update the display firmware |
 | `IdleSeconds` | 60 | display timeout |
 | `AlarmSeconds` | 60 | alarm display and buzzer duration |
 | `OfflineSeconds` | 20 | connection alarm after this time without data |
@@ -169,6 +182,8 @@ Placeholders, identical to the keys of added data (`<name>`: letters and digits,
 | Network | `network_interface` `network_ip` `network_in` `network_out` (MB/s) `nic_<name>_link` `nic_<name>_speed` |
 | Power | `power_watt` `power_kwh` `power_volt` |
 
+- `store_<name>_state` is `OK`, `MISSING` (failed or not mounted) or `OFFLINE` (disabled in PBS); `pool_<name>_state` is the
+  state from `zpool list`.
 - Values that are missing are left out: the field in JSON, the line in free text.
 - In JSON, placeholders belong inside strings and always stay strings. Added data keeps numbers as numbers.
 - *Resolved* is sent after 2 minutes without the cause. Values that cannot be read do not count as resolved. Failed backups
@@ -180,13 +195,16 @@ Placeholders, identical to the keys of added data (`<name>`: letters and digits,
 
 ### Update
 
-1. The service checks GitHub once a day, the button checks immediately. Nothing about the server is sent. A new version shows
-   up in the side bar with its changes on the update page; it is only installed on click. The page also lists the changes of
+1. The service checks GitHub at every start and once a day, the button checks immediately. Nothing about the server is sent. A new version shows
+   up in the side bar with its changes on the update page; it is installed on click, or right after the check if
+   *Update the app automatically* (`AutoUpdate`, off by default) is on. A version that was rolled back is never installed
+   automatically again, a failed one after 12 hours at the earliest. The page also lists the changes of
    the running and earlier versions (`CHANGELOG.md`, embedded).
 2. *Update* starts the embedded `install.sh` as its own systemd unit `pbsdisplay-update`, so it survives the restart.
 3. The installer downloads exactly this version, verifies SHA-256, saves the old version, replaces it and restarts the service.
 4. Not stable for 12 s → back to the previous version. Progress is in `update.json`, the log in `journalctl -u pbsdisplay-update`.
 5. Afterwards the new version updates the display firmware once, if a connected display reports an older one.
+   After an automatic update only if *Also update the display* (`AutoFirmware`, off by default) is on.
 
 After an installation by command or `deploy.sh`, the firmware is not touched; the page offers a button.
 
@@ -207,12 +225,13 @@ Host → controller (max. 8000 bytes; if larger, failed-task and alarm sub pages
   [["ALARME", "OK", "", "", []],
    ["SPEICHER", "2 Stores, max 61.3%", "ZFS 1 Pools ok", "", [["STORE backup", "61.3% belegt", "4.21 TiB frei", ""]]]],
   ["Backup vm/101 14.12 00:37:36"],
-  60, 60, 20, 1, "de"
+  60, 60, 20, 1, "de", "bs"
 ]
 ```
 
 Fields: pages `[title, line1, line2, line3, [sub pages]]`, active alarms, `IdleSeconds`, `AlarmSeconds`,
-`OfflineSeconds`, backup running (1/0), language (firmware 1.2.0 or later, older ones ignore it). Texts are ASCII.
+`OfflineSeconds`, backup running (1/0), language (firmware 1.2.0 or later, older ones ignore it), running jobs for the header icons (`b` backup, `v` verify,
+`s` sync; firmware 1.3.0 or later). Texts are ASCII.
 
 Controller → host:
 
@@ -224,10 +243,11 @@ The answer also contains `"version"`, the firmware version. After connecting, th
 the firmware answers with its state. The hardware test never reads USB, so it must not receive full packets; the service
 recognises it by its page messages and only listens. Firmware before 1.0.0 does not answer `"?"` and gets packets after 12 s.
 
-From firmware 1.1.0 the answer also contains `"remote": true` and `"lines"` (text on the OLED, `null` = off). The service
-sends `"short"` or `"long"` for the button on the web page and polls with `"?"` every 0.4 s while the page is open.
+From firmware 1.1.0 the answer also contains `"remote": true` and `"lines"` (text on the OLED, `null` = off; characters 1–4 in the
+header are the icons backup, verify, sync, alarm). The service
+sends `"short"` or `"long"` for the button on the web page, `"blink"` (firmware 1.4.0 or later) to blink the button for 10 s, and polls with `"?"` every 0.4 s while the page is open.
 
-Without an answer within 2.5 s the service reconnects. On SIGTERM it sends `"bye"`.
+Without an answer within 2.5 s the service reconnects. On SIGTERM it sends `"bye"` and `"off"`, after that nothing more.
 
 ## Installation
 

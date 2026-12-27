@@ -65,6 +65,8 @@ func attend(r *lineReader, key *remoteKey, start time.Time, reply func(string) b
 		select {
 		case v := <-keyDown:
 			cmd = key.edge(v)
+		case <-blinkAsk:
+			cmd = "blink"
 		default:
 			cmd = key.tick(now)
 		}

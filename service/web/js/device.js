@@ -1,7 +1,7 @@
 // Display-Gerät: Zustand, Einrichtung in Schritten, Firmware aufspielen
 import { t, message } from './i18n.js'
 import { get, post } from './api.js'
-import { h, icon, button, link, head, back, panel, pairs, note, details, refresh, busy, confirm, announce } from './ui.js'
+import { h, icon, button, link, head, back, panel, pairs, note, details, refresh, busy, confirm, announce, toast } from './ui.js'
 import { device as name } from './names.js'
 
 const good = ['connected', 'virtual', 'checking']
@@ -26,14 +26,30 @@ function poller(load) {
   }
   return { start: run, close() { closed = true; clearTimeout(timer) } }
 }
-const flash = async (dev, action) => { await post('device', { Device: dev, Action: action }) }
+const flash = async (dev, action, keep = false) => { await post('device', { Device: dev, Action: action, Keep: keep }) }
+
+// Firmware-Stand eines angeschlossenen Displays, auch für die Update-Seite
+export const firmwareText = (x, bundled) => x.State != 'ready' ? t(`found.${x.State}`) : !x.Version ? t('na') : x.Outdated ? t('firmware.old', { a: x.Version, b: bundled }) : t('firmware.current', { version: x.Version })
+
+function found(d, load) {
+  const err = h('p.err', { role: 'alert' })
+  const row = x => {
+    const blink = button('sun', t('found.blink'), () => busy(blink, err, async () => { await flash(x.Path, 'blink'); toast(t('found.blinks')) }))
+    const go = x.Outdated && !x.Active && button('update', t('firmware.go'), async () => { if (await confirm(t('firmware.go'), t('found.ask'), t('firmware.go'))) busy(go, err, async () => { await flash(x.Path, 'firmware', true); await load() }) })
+    blink.disabled = !x.Blink || d.Job.Running
+    if (go) go.disabled = d.Job.Running
+    return h('li', h('div', h('strong', name(x.Path)), h('p.small.muted', t('device.firmware'), ' ', firmwareText(x, d.Firmware.Bundled)), x.State == 'ready' && !x.Blink && h('p.small.muted', t('found.old'))),
+      x.Active && h('span.chip.ok', t('found.active')), h('div.btns', blink, go))
+  }
+  return panel('display', t('found'), h('ul.rows', d.Displays.map(row)), d.Displays.length > 1 && h('p.small.muted', t('found.one')), err)
+}
 
 export async function device(box) {
   const info = h('div.stack')
   box.append(back('#/settings', t('nav.settings')), head(t('set.device'), t('set.device.text')), info)
   const load = async () => {
     const d = await get('device'), virtual = d.Current == 'virtuell', fw = d.Firmware, usable = d.Devices.includes(d.Current)
-    refresh(info, [d.Job, d.USB, d.Current, fw, d.Devices, d.Panel && [d.Panel.Display, d.Panel.Buzzer, d.Panel.Blink]], () => {
+    refresh(info, [d.Job, d.USB, d.Current, fw, d.Devices, d.Displays, d.Panel && [d.Panel.Display, d.Panel.Buzzer, d.Panel.Blink]], () => {
       const go = button('update', t('firmware.go'), async () => { if (await confirm(t('firmware.go'), t('firmware.ask'), t('firmware.go'))) busy(go, null, async () => { await flash(d.Current, 'firmware'); await load() }) }, '.main')
       go.disabled = d.Job.Running
       return [jobBox(d),
@@ -45,6 +61,7 @@ export async function device(box) {
           !virtual && [t('device.firmware'), fw.Installed ? fw.Outdated ? t('firmware.old', { a: fw.Installed, b: fw.Bundled }) : t('firmware.current', { version: fw.Installed }) : t('na')],
           d.Panel && [t('device.oled'), d.Panel.Display ? t('on') : t('display.off')], d.Panel && [t('device.led'), d.Panel.Blink ? t('light.blinks') : t('off')], d.Panel && [t('device.buzzer'), d.Panel.Buzzer ? t('on') : t('off')]]),
         !virtual && details(t('technical'), h('p', h('code', d.Current)))),
+        d.Displays.length > 0 && found(d, load),
         h('div.btns', link('display', virtual ? t('device.setup') : t('device.again'), '#/settings/device/install'), link('edit', t('device.change'), '#/settings/device/edit'))]
     })
     return d.Job.Running

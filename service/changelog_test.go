@@ -87,3 +87,23 @@ func TestUpdateDue(t *testing.T) {
 		t.Error("nach dem Start")
 	}
 }
+
+// Die Automatik darf nach einem Rückfall nicht dieselbe Version wieder installieren.
+func TestAutoAllowed(t *testing.T) {
+	now := time.Now()
+	run := func(v, step string, age time.Duration) *UpdateRun {
+		return &UpdateRun{Version: v, Step: step, Time: now.Add(-age).Unix()}
+	}
+	for _, c := range []struct {
+		run  *UpdateRun
+		want bool
+	}{
+		{nil, true}, {run("1.0.0", "rolled_back", time.Hour), true}, {run("2.0.0", "rolled_back", 900*time.Hour), false},
+		{run("2.0.0", "failed", time.Hour), false}, {run("2.0.0", "failed", 13*time.Hour), true},
+		{run("2.0.0", "ok", 900*time.Hour), false}, {run("2.0.0", "download", time.Minute), false},
+	} {
+		if autoAllowed(c.run, "2.0.0", now) != c.want {
+			t.Error(c.run, c.want)
+		}
+	}
+}

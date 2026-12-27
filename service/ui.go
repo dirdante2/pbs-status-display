@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -18,7 +19,9 @@ type UI struct {
 	Armed              bool
 	IdleMs, DurationMs int64
 	Held               bool
+	Since              int64  // Beginn des Verbindungsalarms
 	Lang               string // Sprache der Hinweise, leer = de
+	Jobs               string // laufende Arten, Buchstaben aus jobLetters
 }
 
 // VMenu ist eine Hauptseite, wie sie im Paket ankommt: [titel, z1, z2, z3] + Unterseiten.
@@ -88,7 +91,21 @@ func (u *UI) fit(c []int) {
 	}
 }
 
-func (u *UI) update(now int64, alarms []string) {
+// update übernimmt die aktiven Alarme. lost = Host weg: Dann zählt nur der Verbindungsalarm. Nicht Quittiertes meldet
+// sich neu, wenn wieder Daten kommen und die Ursache noch besteht; Quittiertes bleibt quittiert.
+func (u *UI) update(now int64, alarms []string, lost bool) {
+	if lost {
+		if !u.Active[lostAlarm] {
+			for a := range u.Pending {
+				delete(u.Active, a)
+			}
+			u.Pending = map[string]bool{}
+		}
+		alarms = []string{lostAlarm}
+		for a := range u.Active {
+			alarms = append(alarms, a)
+		}
+	}
 	current := map[string]bool{}
 	for _, a := range alarms {
 		current[a] = true
@@ -102,7 +119,7 @@ func (u *UI) update(now int64, alarms []string) {
 	}
 	u.Active = current
 	if fresh {
-		u.Armed = false
+		u.Armed, u.Held = false, false // der Ton gehört jetzt dem neuen Alarm
 		u.Sound = now + u.DurationMs
 		u.Until = u.Sound
 	}
@@ -151,7 +168,13 @@ func (u *UI) pending() []string {
 	return p
 }
 
-func (u *UI) count() int {
+func (u *UI) count(lost bool) int {
+	if lost {
+		if u.Pending[lostAlarm] || u.Active[lostAlarm] {
+			return 1
+		}
+		return 0
+	}
 	n := len(u.Pending)
 	for a := range u.Active {
 		if !u.Pending[a] {
@@ -169,12 +192,43 @@ func (u *UI) state(now int64) Panel {
 	return Panel{Display: now < u.Until, Buzzer: now < u.Sound, Blink: len(u.Pending) > 0, Confirm: u.Armed, Page: page, Sub: u.Sub, Pending: u.pending()}
 }
 
-// head: Titel links, Position und Alarmanzahl rechts, 32 Zeichen.
-func (u *UI) head(title, pos string) string {
-	right := pos
-	if n := u.count(); n > 0 {
-		right += fmt.Sprintf(" !%d", n)
+// Symbole der Kopfzeile sind Steuerzeichen, die Bilder stehen in firmware/ui.py und web/js/display.js:
+// 1 bis 3 = laufende Jobs in der Reihenfolge von jobLetters, 4 = Glocke.
+const (
+	jobLetters = "bvs"
+	bell       = "\x04"
+)
+
+// jobIcons nennt die laufenden Arten, für die es ein Symbol gibt.
+func jobIcons(list []Activity) string {
+	r := ""
+	for i, kind := range []string{"backup", "verify", "sync"} {
+		if slices.ContainsFunc(list, func(a Activity) bool { return a.Kind == kind }) {
+			r += jobLetters[i : i+1]
+		}
 	}
+	return r
+}
+
+// head: Titel links; rechts laufende Jobs (nicht bei veralteten Daten), Glocke mit Alarmanzahl, Position. 32 Zeichen.
+func (u *UI) head(title, pos string, lost bool) string {
+	var parts []string
+	icons := ""
+	for i, k := range jobLetters {
+		if !lost && strings.ContainsRune(u.Jobs, k) {
+			icons += string(rune(i + 1))
+		}
+	}
+	if icons != "" {
+		parts = append(parts, icons)
+	}
+	if n := u.count(lost); n > 0 {
+		parts = append(parts, fmt.Sprintf("%s%d", bell, n))
+	}
+	if pos != "" {
+		parts = append(parts, pos)
+	}
+	right := strings.Join(parts, " ")
 	room := width - len(right) - 1
 	if len(title) > room {
 		title = title[:room]
@@ -210,21 +264,21 @@ func (u *UI) lines(now, elapsed int64, m []VMenu, lost bool) []string {
 		if u.Armed {
 			hint = tr(u.Lang, "2: Quittieren")
 		}
-		return []string{u.head("ALARM", fmt.Sprintf("%d/%d", pos+1, len(issues))), name[start:end], "", hint}
+		return []string{u.head("ALARM", fmt.Sprintf("%d/%d", pos+1, len(issues)), lost), name[start:end], "", hint}
 	}
 	if lost {
-		return []string{u.head("PBS OFFLINE", ""), tr(u.Lang, "Daten veraltet"), "", ""}
+		return []string{u.head("PBS OFFLINE", "", true), tr(u.Lang, "Keine Verbindung"), "", ""}
 	}
 	v := m[u.Page]
 	if u.Sub >= 0 {
 		p := v.Subs[u.Sub]
-		return big(u.head(p[0], fmt.Sprintf("%d>%d/%d", u.Page+1, u.Sub+1, len(v.Subs))), p)
+		return big(u.head(p[0], fmt.Sprintf("%d>%d/%d", u.Page+1, u.Sub+1, len(v.Subs)), false), p)
 	}
 	t := v.Main[0]
 	if len(v.Subs) > 0 {
 		t += " >"
 	}
-	return big(u.head(t, fmt.Sprintf("%d/%d", u.Page+1, len(m))), v.Main)
+	return big(u.head(t, fmt.Sprintf("%d/%d", u.Page+1, len(m)), false), v.Main)
 }
 
 // big: Seite mit nur einem kurzen Wort (z. B. „OK“) wird groß gezeichnet; Kennzeichen: nur 2 Zeilen.
@@ -252,19 +306,19 @@ func ledLevel(now int64, alarm, busy bool) float64 {
 
 const (
 	lostAlarm = "USB / Host"
+	beepMs    = 600000 // so lange piept der Verbindungsalarm höchstens
 	graceMs   = 300000 // nach Start bzw. Host-Neustart 5 min bis zur ersten Verbindungsprüfung
 )
 
-// hold: Verbindungsalarm hält Summer und Anzeige an, bis quittiert oder Daten wieder da sind.
+// hold: Verbindungsalarm hält den Summer an, bis quittiert oder Daten wieder da sind, höchstens beepMs; die Anzeige geht per Zeitablauf aus.
 func (u *UI) hold(now int64, lost bool) {
 	if lost && u.Pending[lostAlarm] {
-		if u.Sound < now+500 {
+		if !u.Held {
+			u.Held, u.Since = true, now
+		}
+		if now-u.Since < beepMs && u.Sound < now+500 {
 			u.Sound = now + 500
 		}
-		if u.Until < now+500 {
-			u.Until = now + 500
-		}
-		u.Held = true
 	} else if u.Held {
 		u.Held = false
 		if u.Sound > now {

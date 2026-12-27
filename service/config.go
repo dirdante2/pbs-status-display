@@ -312,7 +312,7 @@ type ConfigPatch struct {
 	Device, Interface, Shelly, Language                                                         *string
 	ShellyChannel, CPUAlarmC, DiskAlarmC, FullPercent, IdleSeconds, AlarmSeconds                *int
 	OfflineSeconds, TaskHours, RootFullPercent, PoolFullPercent, RAMPercent, RAMTempC, NICTempC *int
-	Average                                                                                     *bool
+	Average, AutoUpdate, AutoFirmware                                                           *bool
 	ServerName, ServerAddress, DisplayURL                                                       *string
 	Disks, Pools, NICs                                                                          *pick
 }

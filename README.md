@@ -25,7 +25,7 @@ behaves exactly like the hardware, so the whole thing is usable without building
 - **Alarms:** all alarm types with their state and limits
 - **Webhooks:** send alarms, finished backups and more to other services, as text or JSON with placeholders
 - **Settings:** simple menus with short explanations, guided setup, password
-- **Updates:** checked every day and shown in the side bar with all changes, installed only when you click
+- **Updates:** checked every day and shown in the side bar with all changes, installed when you click or, if switched on, automatically (optionally with the display firmware)
 
 | Arrange pages | Updates and changes |
 |---|---|

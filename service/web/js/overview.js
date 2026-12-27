@@ -25,13 +25,13 @@ const activityCard = s => s.Facts.Active?.length > 0 && h('section.panel.activit
 
 function stateCard(s) {
   const active = s.Alarms.filter(a => a.Active), open = s.Alarms.filter(a => a.Pending)
-  const kind = !s.Facts.SlowDone && !s.Alarms.length ? 'wait' : active.length ? 'bad' : open.length || blind(s).length ? 'warn' : 'good'
+  const kind = (s.Facts.Starting || !s.Facts.SlowDone) && !s.Alarms.length ? 'wait' : active.length ? 'bad' : open.length || blind(s).length ? 'warn' : 'good'
   const title = { wait: t('state.wait'), good: t('state.good'), warn: open.length ? t('state.solved') : t('state.blind'), bad: active.length == 1 ? t('state.one') : t('state.many', { n: active.length }) }[kind]
   const ack = open.length > 0 && button('check', t('ack'), e => busy(e.currentTarget, null, async () => { await post('ack'); toast(t('ack.done')) }), '.main')
   if (ack && !s.Remote) { ack.disabled = true; ack.title = message({ Code: 'no_remote' }) }
   return [
     h('section.state.' + kind, h('div.mark', icon(kind == 'good' ? 'check' : kind == 'wait' ? 'refresh' : 'warn')),
-      h('div', h('h1', title), h('p.meta', kind == 'good' ? t('state.good.text') : kind == 'warn' && open.length ? t('state.solved.text') : kind == 'bad' && open.length ? t('state.open.text') : '')), ack),
+      h('div', h('h1', title), h('p.meta', kind == 'wait' ? t('state.wait.text') : kind == 'good' ? t('state.good.text') : kind == 'warn' && open.length ? t('state.solved.text') : kind == 'bad' && open.length ? t('state.open.text') : '')), ack),
     blind(s).length > 0 && h('ul.panel.alarmlist', blind(s).map(n => h('li', message(n)))),
     s.Alarms.length > 0 && h('ul.panel.alarmlist', s.Alarms.map(a => h('li', h('strong', names.alarm(a)),
       !a.Active ? chip('ok', t('alarm.solved')) : null, a.Pending ? chip('warn', t('alarm.pending')) : s.Remote && chip('', t('alarm.seen'))))),
@@ -63,13 +63,14 @@ const serverTile = s => {
     ...(f.RAMTemp ?? []).map(x => [t('ram.module', { n: x.Name }), hot('ram_hot', `${num(x.C, 0)} °C`)]),
     f.Shelly?.OK && [t('energy'), `${num(f.Shelly.Wh / 1000)} kWh, ${num(f.Shelly.V, 0)} V`]])))]
 }
+const spoken = ['Backup', 'Verify', 'Sync', 'Alarm'] // Symbole der Kopfzeile, für Vorleseprogramme
 const meter = (name, pct, free, bad) => h('div.store', h('div', h('strong', name), h('span' + (bad ? '.bad' : ''), pct == null ? t('missing') : t('used', { p: num(pct) }))),
   pct != null && [(() => { const i = h('i'); i.style.width = Math.min(100, pct) + '%'; return h('div.meter' + (bad ? '.bad' : ''), { 'aria-hidden': 'true' }, i) })(), h('span.small.muted', t('free', { size: free }))])
 function storageTile(s) {
   const f = s.Facts
   if (!f.SlowDone) return panel('storage', t('group.storage'), wait())
   return panel('storage', t('group.storage'),
-    (f.Stores ?? []).map(x => meter(x.Name, x.Missing ? null : x.Pct, bytes(x.Free), x.Missing || alarmed(s, 'store_full', x.Name))),
+    (f.Stores ?? []).map(x => x.Offline ? h('div.store', h('div', h('strong', x.Name), h('span.muted', t('store.offline')))) : meter(x.Name, x.Missing ? null : x.Pct, bytes(x.Free), x.Missing || alarmed(s, 'store_full', x.Name))),
     !f.Stores?.length && h('p.muted', (s.Notes ?? []).some(n => n.Code == 'stores_unreadable') ? message({ Code: 'stores_unreadable' }) : t('stores.none')),
     f.Root && meter(t('page.speicher/system'), f.Root.Pct, bytes(f.Root.Free), alarmed(s, 'root_full')),
     f.Pools?.length > 0 && h('ul.rows', f.Pools.map(p => {
@@ -165,7 +166,7 @@ export default function overview(box, app) {
         const d = await get('display', 3000)
         if (closed) return
         const k = JSON.stringify(d.Lines)
-        if (k != last) { draw(oled, d.Lines); last = k; oled.setAttribute('aria-label', d.Lines ? `${t('display.live')}: ${d.Lines.map(x => x.trim()).filter(Boolean).join(', ')}` : t('display.off')) }
+        if (k != last) { draw(oled, d.Lines); last = k; oled.setAttribute('aria-label', d.Lines ? `${t('display.live')}: ${d.Lines.map(x => x.replace(/[\x01-\x04]/g, ch => ` ${spoken[ch.charCodeAt(0) - 1]} `).trim()).filter(Boolean).join(', ')}` : t('display.off')) }
         key.classList.toggle('alarm', d.LED); key.classList.toggle('backup', !d.LED && d.Pulse)
         const text = d.LED ? d.Buzzer ? t('light.buzzer') : t('light.alarm') : d.Pulse ? t('light.backup') : d.Lines ? t('light.off') : t('display.sleeps')
         if (light.textContent != text) light.textContent = text
@@ -181,7 +182,7 @@ export default function overview(box, app) {
 
   return {
     status(s) {
-      refresh(state, [s.Alarms, s.Remote, s.Facts.SlowDone, blind(s)], () => stateCard(s))
+      refresh(state, [s.Alarms, s.Remote, s.Facts.SlowDone, s.Facts.Starting, blind(s)], () => stateCard(s))
       const now = state.querySelector('h1').textContent
       if (now != said) { if (said) announce(now); said = now }
       refresh(dev, [s.USB, s.Firmware], () => displayNote(s))

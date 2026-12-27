@@ -8,7 +8,7 @@
 5. Ohne Antwort 2,5 s → Verbindung neu aufbauen
 
 ## Langsame Prüfung (rund 1/min)
-1. `proxmox-backup-manager datastore list` → Belegung je Store
+1. `zpool list` → Poolzustand, `proxmox-backup-manager datastore list` → je Datastore: deaktiviert? Pool ausgefallen? `.chunks` da? → Belegung
 2. `proxmox-backup-manager task list` → Backup/Verify-Fehler im Zeitfenster
 3. `zpool list` → Pool-Zustand, fehlende Pools; `zpool status -jp` → Scrub/Resilver
 4. dauerhaft: `zpool iostat -Hpy 4 1` → Lese-/Schreibrate je Pool
@@ -20,11 +20,15 @@
 3. 60 s ohne Druck → Display aus; nächster Druck → Startseite
 
 ## Alarm
+0. Erste 60 s nach Dienststart: messen, aber kein Alarm (USB-Display bekommt nur `"bye"` und `"?"`, Web zeigt „wird geprüft“, Webhooks warten)
 1. Neuer Alarm → Summer, LED blinkt, Alarmseite für AlarmSeconds
 2. 1. kurzer Druck → Alarmansicht, „2: Quittieren“
 3. 2. kurzer Druck → alle quittiert, Startseite
-4. Ohne Daten OfflineSeconds → Alarm „USB / Host“, Summer bis quittiert oder Daten zurück
-5. Schonfrist 5 min nach Controller-Start und nach `"bye"` (Dienst-Stopp/Reboot)
+4. Ohne Daten OfflineSeconds → Alarm „USB / Host“, Summer bis quittiert oder Daten zurück, höchstens 10 min, Anzeige nur AlarmSeconds
+5. Herunterfahren, Neustart, Dienst-Stopp → `"bye"` + `"off"` → kein Alarm, „Keine Verbindung“ für IdleSeconds, gemerkt im Flash bis zu den nächsten Daten
+6. Schonfrist 5 min nach Controller-Start und nach `"bye"` allein (Dienststart)
+7. Verbindungsalarm verdrängt alle anderen; nach Rückkehr der Daten melden sich nicht quittierte neu
+8. Folgen entfallen (`covered`): Backup/Verify bei fehlendem Datastore, „ZFS voll“ bei totem Pool, „ZFS Fehler“ bei gestörtem Pool ohne Datenfehler; Disk, Pool und Datastore stehen nebeneinander
 
 ## Virtuelles Display
 1. Webseite sendet Knopf down/up an POST /api/key
@@ -73,11 +77,11 @@
 2. Ziehen/Schalter im Browser → POST /api/pages {Order, Hidden} → mit Gemerktem mischen → config.json
 3. `arrange()` bei jedem Paket → OLED und Web binnen 2 s
 
-## Update per Klick
-1. Dienst fragt täglich GitHub `releases` (Fehlschlag: nach 15 min erneut) oder per Knopf → Vergleich → Info-Symbol in der Seitenleiste, Änderungen auf der Update-Seite
-2. POST /api/update/install → systemd-run `pbsdisplay-update` → eingebettetes `install.sh --from-app --version X.Y.Z`
+## Update per Klick oder automatisch
+1. Dienst fragt beim Start und täglich GitHub `releases` (Fehlschlag: nach 15 min erneut) oder per Knopf → Vergleich → Info-Symbol in der Seitenleiste, Änderungen auf der Update-Seite
+2. Klick: POST /api/update/install · automatisch (`AutoUpdate`): gleich nach der Prüfung, zurückgerollte Version nie wieder, fehlgeschlagene nach 12 h → systemd-run `pbsdisplay-update` → eingebettetes `install.sh --from-app --version X.Y.Z`
 3. Laden → SHA256 → sichern → ersetzen → Neustart → 12 s stabil, sonst zurück; Stand in update.json
-4. Neue Version startet → Display verbunden und Firmware älter → einmal Firmware aufspielen
+4. Neue Version startet → Display verbunden und Firmware älter → einmal Firmware aufspielen (nach automatischem Update nur mit `AutoFirmware`)
 
 ## Deploy
 1. Änderung in `CHANGELOG.md` unter „Unveröffentlicht“ (neu/geändert/behoben, je eine Zeile), sonst bricht das Skript ab → `deploy/deploy.sh` → `deploy/package.sh`: Tests, Build X.Y.Z.A, Paket

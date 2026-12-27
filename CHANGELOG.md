@@ -1,6 +1,10 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.7.0 – 2026-12-27
+- behoben: Fehlalarm „Netzwerkkarte ohne Verbindung“ nach jedem Einschalten, Alarm jetzt erst nach 30 Sekunden
+- geändert: keine Alarme in den ersten 60 Sekunden nach dem Start, bis der Server hochgefahren ist
+- neu: App aktualisiert sich auf Wunsch selbst, auf Wunsch auch das Display, zwei Schalter auf der Update-Seite
+- geändert: Update-Seite nennt auch die Suche nach Updates beim Start der App
 - neu: bis zu 10 Webhooks senden Alarme, behobene Alarme, fertige Backups, neue Versionen und Dienststarts
 - neu: je Webhook eine eigene Nachricht mit Platzhaltern, als Freitext oder geprüftes JSON, dazu wählbare Daten
 - neu: Webhooks senden auf Wunsch nach Zeitplan einen Statusbericht, wöchentlich oder monatlich an wählbaren Tagen
@@ -9,6 +13,18 @@
 - neu: Vorschau zeigt je Ereignis die fertige Nachricht, rechts neben den Angaben des Webhooks
 - neu: Webhooks können Nachrichten mit einem Secret unterschreiben
 - neu: Serverangaben (Name, öffentliche Adresse, Adresse der Webseite) für Webhook-Nachrichten
+- neu: Update-Seite zeigt die Firmware der Displays mit Verweis auf die Display-Seite
+- neu: Display-Seite listet alle angeschlossenen Displays, einzeln aktualisierbar
+- neu: Firmware 1.4.0, Knopf eines Displays per Klick 10 Sekunden blinken lassen
+- neu: Firmware 1.4.0, beim Einschalten 1 Minute Anzeige an, Knopf leuchtet rot, drei Signaltöne
+- neu: Firmware 1.4.0 mit Symbolen in der Kopfzeile für laufende Backups, Verify, Sync und anstehende Alarme
+- geändert: Firmware 1.5.0, nach Herunterfahren oder Neustart kein Alarm, nur „Keine Verbindung“
+- geändert: Firmware 1.5.0, Verbindungsalarm piept bis zur Quittierung, höchstens 10 Minuten, Anzeige 1 Minute
+- geändert: Firmware 1.5.0, ohne Verbindung nur der Verbindungsalarm, andere Alarme erst wieder nach der Rückkehr
+- geändert: Folgemeldungen eines Ausfalls entfallen, z. B. Backup-Fehler auf einem fehlenden Datastore
+- neu: Alarm, wenn ein Datastore ausfällt oder nicht eingehängt ist, außer er ist in PBS deaktiviert
+- behoben: Datastore ohne eingehängten Pool zeigte OK mit den Werten der Systemplatte
+- geändert: Nachrichten nennen Datastore und ZFS-Pool, Backup-Zahlen mit Zeitraum, z. B. (24h)
 - geändert: Gehäuse V10 ist nur noch 40 statt 100 mm tief, mit Haltern für beide TIP120
 - neu: Gehäuse-Drucksätze auch als 3MF mit einzeln anwählbaren Teilen
 

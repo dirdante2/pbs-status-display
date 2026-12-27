@@ -200,10 +200,12 @@ func fields(c Config, s Snapshot, ev Event) []field {
 	add("storage", "root_pct", l("Systemspeicher belegt", "System drive used"), "%", rootPct)
 	add("storage", "root_free_gib", l("Systemspeicher frei", "System drive free"), "GiB", rootFree)
 	for _, x := range f.Stores {
-		k, name := named("store", x.Name), "Store "+x.Name+" "
+		k, name := named("store", x.Name), "Datastore "+x.Name+" "
 		var pct, free any
 		state := missing
-		if !x.Missing {
+		if x.Offline {
+			state = storeOffline
+		} else if !x.Missing {
 			pct, free, state = round(x.Pct, 1), round(x.Free/gib, 1), "OK"
 		}
 		add("storage", k+"state", name+l("Zustand", "state"), "", state)
@@ -211,7 +213,7 @@ func fields(c Config, s Snapshot, ev Event) []field {
 		add("storage", k+"free_gib", name+l("frei", "free"), "GiB", free)
 	}
 	for _, x := range f.Pools {
-		k, name := named("pool", x.Name), "ZFS "+x.Name+" "
+		k, name := named("pool", x.Name), l("ZFS-Pool ", "ZFS pool ")+x.Name+" "
 		add("storage", k+"state", name+l("Zustand", "state"), "", given(x.Health))
 		add("storage", k+"pct", name+l("belegt", "used"), "%", measured(x.Cap))
 	}
@@ -229,9 +231,10 @@ func fields(c Config, s Snapshot, ev Event) []field {
 	for _, a := range f.Active {
 		active = append(active, a.label(lang))
 	}
+	span := fmt.Sprintf(" (%dh)", c.TaskHours)
 	add("backups", "backup_running", l("Laufende Backups", "Backups running"), "", running)
-	add("backups", "backup_ok", l("Backups erfolgreich", "Backups succeeded"), "", done)
-	add("backups", "backup_failed", l("Backups und Prüfungen mit Fehler", "Backups and verifications failed"), "", failed)
+	add("backups", "backup_ok", l("Backups erfolgreich", "Backups succeeded")+span, "", done)
+	add("backups", "backup_failed", l("Backups und Prüfungen mit Fehler", "Backups and verifications failed")+span, "", failed)
 	add("backups", "backup_active", l("Läuft gerade", "Running now"), "", given(strings.Join(active, ", ")))
 
 	add("network", "network_interface", l("Netzwerkanschluss", "Network interface"), "", given(f.Iface))

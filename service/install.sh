@@ -8,7 +8,7 @@
 # otherwise it downloads the release and verifies its checksum. An existing config.json is kept. If the new
 # version does not keep running, the previous one is restored.
 #
-# Used by the web page: --from-app --version X.Y.Z (progress goes to update.json).
+# Used by the web page: --from-app --version X.Y.Z (progress goes to update.json), --auto if nobody clicked.
 set -eu
 
 REPO=https://github.com/dirdante2/pbs-status-display/releases
@@ -18,14 +18,14 @@ D=${PBSDISPLAY_DIR:-/opt/pbsdisplay}
 UNIT=${PBSDISPLAY_UNITS:-/etc/systemd/system}/pbsdisplay.service
 STABLE=${PBSDISPLAY_STABLE:-12}
 
-only_local=0 app=0 version='' tmp='' swapped=0 fresh=0 finished=0 old=''
+only_local=0 app=0 auto=false version='' tmp='' swapped=0 fresh=0 finished=0 old=''
 
 say() { echo "$*"; }
 
 # Progress for the web page. The values are plain words, numbers and versions, no quoting needed.
 note() {
     test $app = 1 || return 0
-    printf '{"Version":"%s","From":"%s","Step":"%s","Error":"%s","Time":%s}\n' "$version" "$old" "$1" "${2:-}" "$(date +%s)" > "$D/update.json.neu"
+    printf '{"Version":"%s","From":"%s","Step":"%s","Error":"%s","Time":%s,"Auto":%s}\n' "$version" "$old" "$1" "${2:-}" "$(date +%s)" "$auto" > "$D/update.json.neu"
     chmod 0600 "$D/update.json.neu"
     mv "$D/update.json.neu" "$D/update.json"
 }
@@ -83,6 +83,7 @@ main() {
             --local) only_local=1 ;;
             --lan) ;; # default since 0.5.0
             --from-app) app=1 ;;
+            --auto) auto=true ;;
             --version) shift; version=${1:-} ;;
             *) echo "Error: unknown option: $1" >&2; exit 1 ;;
         esac

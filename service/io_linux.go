@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -17,10 +19,33 @@ var usbFD atomic.Int64
 
 func init() { usbFD.Store(-1) }
 
-// sayBye meldet dem Controller ein geordnetes Herunterfahren: 5 min Schonfrist statt Verbindungsalarm.
+// ttyMu: höchstens ein Schreiben oder Schließen zur Zeit, damit nach der Abmeldung nichts mehr rausgeht.
+var ttyMu sync.Mutex
+
+// sayBye meldet dem Controller das geordnete Ende (Herunterfahren, Neustart, Dienst-Stopp): kein Verbindungsalarm,
+// bis wieder Daten kommen. "bye" (5 min Schonfrist) ist für Firmware vor 1.5.0, die "off" nicht kennt. Der
+// Zeilenumbruch vorn beendet ein angefangenes Paket. ttyMu bleibt gesperrt: Ein weiteres Paket höbe "off" auf.
 func sayBye() {
-	if fd := usbFD.Load(); fd >= 0 {
-		syscall.Write(int(fd), []byte("\"bye\"\n"))
+	end := time.Now().Add(time.Second)
+	for !ttyMu.TryLock() {
+		if time.Now().After(end) {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	fd := usbFD.Load()
+	if fd < 0 {
+		return
+	}
+	for b := []byte("\n\"bye\"\n\"off\"\n"); len(b) > 0 && time.Now().Before(end); {
+		n, e := ttyResult(syscall.Write(int(fd), b))
+		if e != nil {
+			log.Println("Abmeldung am Display:", e)
+			return
+		}
+		if b = b[n:]; n == 0 {
+			time.Sleep(5 * time.Millisecond)
+		}
 	}
 }
 
@@ -46,6 +71,8 @@ func link() {
 			continue
 		}
 		portMu.Lock()
+		otherMu.Lock() // eine Abfrage an dieses Display läuft höchstens noch wenige Sekunden
+		otherMu.Unlock()
 		err := session(c)
 		portMu.Unlock()
 		mu.Lock()
@@ -59,9 +86,17 @@ func link() {
 // tty ist der serielle Anschluss, nicht blockierend: Read liefert ohne Daten 0, nil.
 type tty int
 
-func (t tty) Read(b []byte) (int, error)  { return ttyResult(syscall.Read(int(t), b)) }
-func (t tty) Write(b []byte) (int, error) { return ttyResult(syscall.Write(int(t), b)) }
-func (t tty) Close() error                { return syscall.Close(int(t)) }
+func (t tty) Read(b []byte) (int, error) { return ttyResult(syscall.Read(int(t), b)) }
+func (t tty) Write(b []byte) (int, error) {
+	ttyMu.Lock()
+	defer ttyMu.Unlock()
+	return ttyResult(syscall.Write(int(t), b))
+}
+func (t tty) Close() error {
+	ttyMu.Lock()
+	defer ttyMu.Unlock()
+	return syscall.Close(int(t))
+}
 
 func ttyResult(n int, e error) (int, error) {
 	if e == syscall.EAGAIN || e == syscall.EINTR {
@@ -186,6 +221,10 @@ func session(c Config) error {
 	usbFD.Store(int64(p.(tty)))
 	defer usbFD.Store(-1)
 	key := &remoteKey{}
+	select {
+	case <-blinkAsk:
+	default:
+	}
 	for len(keyDown) > 0 {
 		<-keyDown // Drücke von vor der Verbindung verwerfen
 	}

@@ -41,7 +41,7 @@ func demoChoices() map[string][]string {
 	return map[string][]string{
 		"Disks":      demoDisks,
 		"Pools":      {"tank"},
-		"Serial":     {"/dev/serial/by-id/usb-MicroPython_Board_in_FS_mode_DEMO-if00"},
+		"Serial":     {"/dev/serial/by-id/usb-MicroPython_Board_in_FS_mode_DEMO-if00", "/dev/serial/by-id/usb-MicroPython_Board_in_FS_mode_DEMO2-if00"},
 		"NICs":       {"enp1s0", "enp2s0"},
 		"Interfaces": {"bond0"},
 	}

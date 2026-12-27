@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Karte im Bond, der Bond in einer Bridge: Es zählt die nächste Adresse nach oben.
@@ -37,5 +38,48 @@ func TestNicRole(t *testing.T) {
 		if g := strings.TrimSpace(m[len(m)-1].Sub[i].Lines[0]); g != want {
 			t.Error(g)
 		}
+	}
+}
+
+func TestLinkLost(t *testing.T) {
+	start := time.Now()
+	type step struct {
+		sec  int
+		up   bool
+		want bool
+	}
+	for name, steps := range map[string][]step{
+		"Hochfahren":        {{0, false, false}, {4, true, false}, {60, true, false}},
+		"Kabel fehlt":       {{0, false, false}, {28, false, false}, {30, false, true}, {90, false, true}, {92, true, false}},
+		"kurz weg":          {{0, true, false}, {2, false, false}, {10, true, false}, {12, false, false}, {40, false, false}},
+		"Messung je Minute": {{0, true, false}, {60, false, false}, {120, false, true}},
+	} {
+		w := linkWatch{}
+		for _, s := range steps {
+			if g := w.lost("nic", s.up, start.Add(time.Duration(s.sec)*time.Second)); g != s.want {
+				t.Error(name, s, g)
+			}
+		}
+	}
+}
+
+// In der ersten Minute nach dem Start gibt es keinen Alarm, weder am Display noch im Web oder per Webhook.
+func TestSettle(t *testing.T) {
+	for _, c := range []struct {
+		age   time.Duration
+		ready bool
+	}{{3 * time.Second, false}, {59 * time.Second, false}, {60 * time.Second, true}} {
+		s := combine(Snapshot{Alarms: []Alarm{{"nic_link", "nic2"}}}, Snapshot{Alarms: []Alarm{{"store_missing", "main"}}})
+		s.f.SlowDone = true
+		settle(&s, c.age)
+		if ready(s) != c.ready || (len(s.Alarms) == 2) != c.ready {
+			t.Error(c.age, s.Alarms)
+		}
+		if ok := strings.Contains(strings.Join(buildMenu(s.f, s.Alarms, german)[0].Lines, " "), "Pruefung laeuft"); ok == c.ready {
+			t.Error(c.age, "Startseite")
+		}
+	}
+	if ready(Snapshot{}) {
+		t.Error("ohne Messung")
 	}
 }

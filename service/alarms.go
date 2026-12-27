@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -50,6 +51,33 @@ func parseAlarm(s string) (Alarm, bool) {
 
 func sortAlarms(a []Alarm) {
 	sort.SliceStable(a, func(i, j int) bool { return a[i].text(german) < a[j].text(german) })
+}
+
+// poolDead: Der Pool liefert keine Daten mehr. DEGRADED ist noch lesbar.
+func poolDead(health string) bool {
+	return health == "SUSPENDED" || health == "FAULTED" || health == "UNAVAIL"
+}
+
+// covered: a ist nur die Folge eines schwereren Alarms und wird nicht eigens gemeldet. Disk, Pool und Datastore bleiben
+// nebeneinander stehen: Erst zusammen zeigen sie, was ein Laufwerksausfall anrichtet.
+func covered(a Alarm, s Snapshot) bool {
+	for _, x := range s.Alarms {
+		switch {
+		case x.Code == "store_missing" && a.task():
+			// Arg: "store:vm/101 02.01 15:04:05" oder "store 02.01 15:04:05"
+			if rest, ok := strings.CutPrefix(a.Arg, x.Arg); ok && (strings.HasPrefix(rest, ":") || strings.HasPrefix(rest, " ")) {
+				return true
+			}
+		case x.Code == "pool_state" && poolOf(x) == a.Arg && a.Code == "pool_full":
+			if poolDead(strings.TrimPrefix(x.Arg, a.Arg+" ")) {
+				return true
+			}
+		case x.Code == "pool_state" && poolOf(x) == a.Arg && a.Code == "pool_error":
+			// beschädigte Daten sind mehr als eine Folge des Zustands und bleiben sichtbar
+			return !slices.ContainsFunc(s.f.Pools, func(p Pool) bool { return p.Name == a.Arg && p.Errors != nil && p.Errors.Data > 0 })
+		}
+	}
+	return false
 }
 
 const maxAlarms = 50 // so viele Alarme gehen höchstens an das Display
